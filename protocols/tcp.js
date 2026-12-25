@@ -4,7 +4,7 @@
 
 import { BitWriter } from '../packet/bytes.js';
 
-const PORT_NAME = { 20: 'FTP-data', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 143: 'IMAP', 179: 'BGP', 443: 'HTTPS', 3389: 'RDP' };
+const PORT_NAME = { 20: 'FTP-data', 21: 'FTP', 22: 'SSH', 23: 'Telnet', 25: 'SMTP', 49: 'TACACS+', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 143: 'IMAP', 179: 'BGP', 443: 'HTTPS', 3389: 'RDP' };
 function portLabel(p) { return PORT_NAME[p] ? `${p} — ${PORT_NAME[p]}` : String(p); }
 
 const FLAG_BITS = [['cwr', 0x80], ['ece', 0x40], ['urg', 0x20], ['ack', 0x10], ['psh', 0x08], ['rst', 0x04], ['syn', 0x02], ['fin', 0x01]];

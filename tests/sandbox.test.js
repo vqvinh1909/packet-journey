@@ -486,3 +486,54 @@ test('curl cũng dùng được từ máy kiểu Windows và Server thường', 
   assert.match(say(cli, lb, 'lb show'), /Frontend :8080[\s\S]*10\.0\.2\.11:80  UP/);
   assert.match(say(cli, w1, 'curl http://10.0.1.100:8080'), /Server: WEB1/);
 });
+
+test('loại cáp: auto-MDIX luôn lên; thẳng cho khác nhóm, chéo cho cùng nhóm; rollover không lên; serial bỏ qua; xuất/nhập giữ', () => {
+  const net = S.emptySandbox();
+  const pc = S.addDevice(net, 'pc', 0, 0), sw = S.addDevice(net, 'sw2960', 0, 0), sw2 = S.addDevice(net, 'sw2960', 0, 0), r = S.addDevice(net, 'router', 0, 0), r2 = S.addDevice(net, 'router', 0, 0);
+  const up = (a, ap) => N.statusUp(net, a, ap);
+  const cli = createCli(net); // cổng router mặc định shutdown
+  for (const id of [r, r2]) runScript(cli, id, cfg('interface range g0/0 - 1', 'no shutdown'));
+  S.connect(net, pc, 'fa0', sw, 'fa0/1');                       // không chọn cáp = auto-MDIX
+  assert.ok(up(sw, 'fa0/1'));
+  S.connect(net, sw, 'fa0/2', sw2, 'fa0/2', 'straight');        // switch–switch bằng cáp thẳng: sai
+  assert.ok(!up(sw, 'fa0/2') && !up(sw2, 'fa0/2'));
+  const l = net.links.at(-1);
+  S.setCable(net, l.id, 'cross');
+  assert.ok(up(sw, 'fa0/2'), 'đổi sang cáp chéo thì lên');
+  S.setCable(net, l.id, 'auto');
+  assert.equal(net.links.at(-1).cable, undefined, 'auto không ghi vào dây (giữ file cũ y nguyên)');
+  S.connect(net, r, 'g0/0', sw2, 'fa0/1', 'cross');             // router–switch cần cáp thẳng
+  assert.ok(!up(r, 'g0/0'));
+  S.connect(net, r, 'g0/1', r2, 'g0/1', 'cross');               // router–router cáp chéo: đúng
+  assert.ok(up(r, 'g0/1'));
+  S.connect(net, r, 's0/0/0', r2, 's0/0/0', 'rollover');        // serial không xét loại cáp đồng
+  assert.ok(N.cableOk(net, net.links.at(-1)));
+  S.setCable(net, net.links.find((x) => x.a === r && x.ap === 'g0/1').id, 'rollover');
+  assert.ok(!up(r, 'g0/1'), 'cáp console không mang dữ liệu');
+  const back = S.importSandbox(JSON.parse(JSON.stringify(S.exportSandbox(net))));
+  assert.deepEqual(back.links.map((x) => x.cable), net.links.map((x) => x.cable));
+  assert.equal(S.connect(S.emptySandbox(), 'x', 'fa0', 'y', 'fa0', 'cross'), 'Thiết bị không tồn tại');
+});
+
+test('form đặt IP: kiểm tra IP, mask, gateway cùng mạng, địa chỉ mạng/broadcast, trùng IP; DHCP lấy từ router', () => {
+  const net = S.emptySandbox();
+  const p1 = S.addDevice(net, 'pc', 0, 0), p2 = S.addDevice(net, 'pc', 0, 0), sw = S.addDevice(net, 'sw2960', 0, 0), r = S.addDevice(net, 'router', 0, 0);
+  S.connect(net, p1, 'fa0', sw, 'fa0/1'); S.connect(net, p2, 'fa0', sw, 'fa0/2'); S.connect(net, r, 'g0/0', sw, 'fa0/3');
+  assert.match(S.setHostIp(net, p1, { ip: '192.168.1.300', mask: '24' }).err, /IP không hợp lệ/);
+  assert.match(S.setHostIp(net, p1, { ip: '192.168.1.10', mask: '255.0.255.0' }).err, /mask/i);
+  assert.match(S.setHostIp(net, p1, { ip: '192.168.1.0', mask: '/24' }).err, /địa chỉ mạng/);
+  assert.match(S.setHostIp(net, p1, { ip: '192.168.1.255', mask: '24' }).err, /broadcast/);
+  assert.match(S.setHostIp(net, p1, { ip: '192.168.1.10', mask: '24', gw: '192.168.2.1' }).err, /không cùng mạng/);
+  assert.equal(net.devices[p1].ip, '', 'lỗi thì không đổi gì');
+  const ok = S.setHostIp(net, p1, { ip: '192.168.1.10', mask: '255.255.255.192', gw: '192.168.1.1', dns: '8.8.8.8' });
+  assert.deepEqual([ok.ok, ok.warn], [true, '']);
+  assert.deepEqual(['ip', 'prefix', 'gateway', 'dns', 'dhcp'].map((k) => net.devices[p1][k]), ['192.168.1.10', 26, '192.168.1.1', '8.8.8.8', false]);
+  assert.match(S.setHostIp(net, p2, { ip: '192.168.1.10', mask: '26' }).err, /đang được dùng bởi PC1/);
+  assert.match(S.setHostIp(net, p2, { ip: '192.168.1.11', mask: '26' }).warn, /gateway/);
+  assert.match(S.setHostIp(net, p2, { dhcp: true }).err, /DHCP/, 'chưa có DHCP server');
+  runScript(createCli(net), r, cfg('ip dhcp pool LAN', 'network 192.168.1.0 255.255.255.192', 'default-router 192.168.1.1', 'exit', 'ip dhcp excluded-address 192.168.1.1 192.168.1.20', 'interface g0/0', 'ip address 192.168.1.1 255.255.255.192', 'no shutdown'));
+  assert.ok(S.setHostIp(net, p2, { dhcp: true }).ok);
+  assert.equal(net.devices[p2].gateway, '192.168.1.1');
+  assert.ok(N.inNet(net.devices[p2].ip, '192.168.1.0', 26) && net.devices[p2].dhcp);
+  assert.match(S.setHostIp(net, sw, { ip: '1.1.1.1', mask: '24' }).err, /PC và server/);
+});

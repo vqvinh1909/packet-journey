@@ -189,7 +189,8 @@ export function summarize(p) {
 }
 
 // ---------------------------------------------------------------- bộ lọc hiển thị
-const PROTO_WORDS = { icmp: ['icmp'], arp: ['arp'], tcp: ['tcp'], udp: ['udp'], ospf: ['ospf'], eigrp: ['eigrp'], hsrp: ['hsrp'], stp: ['stp'], dhcp: ['dhcp'], bootp: ['dhcp'], dns: ['dns'], vlan: ['dot1q'], ip: ['ipv4'], eth: ['ethernet'], esp: ['raw'], telnet: [], ssh: [] };
+const PROTO_WORDS = { icmp: ['icmp'], arp: ['arp'], tcp: ['tcp'], udp: ['udp'], ospf: ['ospf'], eigrp: ['eigrp'], hsrp: ['hsrp'], stp: ['stp'], dhcp: ['dhcp'], bootp: ['dhcp'], dns: ['dns'], vlan: ['dot1q'], ip: ['ipv4'], eth: ['ethernet'], esp: ['raw'], telnet: [], ssh: [], ipv6: ['ipv6'], icmpv6: ['icmpv6'], tls: ['tls'], http: ['http'], gre: ['gre'], wlan: ['wlan'], data: ['data'] };
+const NOTE = { 'tcp.analysis.retransmission': 'retrans', 'tcp.analysis.duplicate_ack': 'dupack' }; // ghi chú do packet/dissect.js gắn cho file mở từ ngoài
 /**
  * Dịch biểu thức lọc → hàm (gói) → boolean. Hỗ trợ: tên giao thức (icmp, arp, tcp, udp, ospf, eigrp, hsrp, stp,
  * dhcp, dns, vlan, telnet, ssh, esp), ip.addr / ip.src / ip.dst == IP, tcp.port / udp.port / tcp.srcport /
@@ -219,6 +220,7 @@ export function compileFilter(expr) {
     }
     if (f === 'telnet' || f === 'ssh') { const port = f === 'telnet' ? 23 : 22; return (p) => { const t = L(p, 'tcp'); return !!t && (t.srcPort === port || t.dstPort === port); }; }
     if (f === 'esp') return (p) => L(p, 'ipv4')?.protocol === 50;
+    if (NOTE[f]) return (p) => p.note === NOTE[f];
     if (!PROTO_WORDS[f]) throw new Error(`không hiểu "${f}"`);
     return (p) => PROTO_WORDS[f].some((x) => p.layers.some((l) => l.proto === x));
   }
@@ -237,6 +239,14 @@ export function compileFilter(expr) {
         const [pr, k] = f.split('.');
         return (p) => { const x = L(p, pr); return !!x && (k === 'port' ? x.srcPort === num || x.dstPort === num : (k === 'srcport' ? x.srcPort : x.dstPort) === num); };
       }
+      case 'ipv6.addr': return (p) => { const x = L(p, 'ipv6'); return !!x && (x.src === v.toLowerCase() || x.dst === v.toLowerCase()); };
+      case 'tcp.flags.syn': case 'tcp.flags.ack': case 'tcp.flags.fin': case 'tcp.flags.reset': case 'tcp.flags.push': {
+        const k = { reset: 'rst', push: 'psh' }[f.slice(10)] || f.slice(10);
+        return (p) => { const x = L(p, 'tcp'); return !!x && +!!x.flags?.[k] === num; };
+      }
+      case 'tcp.window': return (p) => L(p, 'tcp')?.window === num;
+      case 'icmp.type': return (p) => L(p, 'icmp')?.type === num;
+      case 'dns.flags.rcode': return (p) => L(p, 'dns')?.rcode === num;
       case 'vlan.id': if (!Number.isInteger(num)) throw new Error(`"${v}" không phải số VLAN`); return (p) => L(p, 'dot1q')?.vid === num;
       case 'eth.addr': { const m = N.parseCiscoMac(v); if (!m) throw new Error(`"${v}" không phải địa chỉ MAC`); return (p) => { const e = L(p, 'ethernet'); return !!e && (e.src === m || e.dst === m); }; }
       default: throw new Error(`không hỗ trợ trường "${f}"`);

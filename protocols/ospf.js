@@ -28,15 +28,16 @@ export default {
   /**
    * fields (Hello): {
    *   type=1, routerId, areaId='0.0.0.0',
-   *   netmask='255.255.255.0', helloInterval=10, options=0x12, priority=1,
+   *   netmask='255.255.255.0', helloInterval=10, options=0x02, priority=1,
    *   deadInterval=40, dr='0.0.0.0', bdr='0.0.0.0', neighbors:[ip,...]
    * }
+   * fields (DBD, không kèm LSA header): { type:2, routerId, mtu, init, more, master, ddSeq }
    */
   build(fields) {
     const w = new BitWriter();
     const type = fields.type ?? OSPF_TYPE.HELLO;
     const neighbors = fields.neighbors || [];
-    const pktLen = 24 + (type === OSPF_TYPE.HELLO ? 20 + 4 * neighbors.length : 0);
+    const pktLen = 24 + (type === OSPF_TYPE.HELLO ? 20 + 4 * neighbors.length : type === OSPF_TYPE.DBD ? 8 : 0);
 
     w.field({ name: 'ospf.version', nameVi: 'Version', rfc: 'RFC 2328',
       descriptionVi: 'OSPF version = 2.', display: '2' }, () => w.writeUint(2, 1));
@@ -69,8 +70,8 @@ export default {
         descriptionVi: 'Chu kỳ gửi Hello (giây). Phải KHỚP hai bên. Mặc định 10s.', display: `${fields.helloInterval ?? 10}s` },
         () => w.writeUint(fields.helloInterval ?? 10, 2));
       w.field({ name: 'ospf.options', nameVi: 'Options', rfc: 'RFC 2328',
-        descriptionVi: 'Các cờ khả năng (vd bit E cho external).', display: `0x${(fields.options ?? 0x12).toString(16)}` },
-        () => w.writeUint(fields.options ?? 0x12, 1));
+        descriptionVi: 'Các cờ khả năng (vd bit E cho external).', display: `0x${(fields.options ?? 0x02).toString(16).padStart(2, '0')}` },
+        () => w.writeUint(fields.options ?? 0x02, 1));
       w.field({ name: 'ospf.prio', nameVi: 'Router Priority', rfc: 'RFC 2328',
         descriptionVi: 'Ưu tiên bầu DR/BDR. CAO hơn thắng; 0 = không ứng cử DR.', display: String(fields.priority ?? 1) },
         () => w.writeUint(fields.priority ?? 1, 1));
@@ -88,6 +89,19 @@ export default {
           descriptionVi: 'Router ID của láng giềng đã nghe thấy (xác nhận 2-Way).', display: n },
           () => w.writeBytes(parseIp(n)));
       });
+    } else if (type === OSPF_TYPE.DBD) {
+      const bits = (fields.init ? 4 : 0) | (fields.more ? 2 : 0) | (fields.master ? 1 : 0);
+      w.field({ name: 'ospf.mtu', nameVi: 'Interface MTU', rfc: 'RFC 2328',
+        descriptionVi: 'Gói IP lớn nhất cổng này gửi được. Bên nhận bỏ gói DBD nếu số này lớn hơn MTU của cổng mình.', display: String(fields.mtu) },
+        () => w.writeUint(fields.mtu, 2));
+      w.field({ name: 'ospf.ddoptions', nameVi: 'Options', rfc: 'RFC 2328',
+        descriptionVi: 'Các cờ khả năng, giống trong Hello.', display: '0x02' }, () => w.writeUint(0x02, 1));
+      w.field({ name: 'ospf.ddflags', nameVi: 'Flags (I/M/MS)', rfc: 'RFC 2328',
+        descriptionVi: 'I = gói DBD đầu tiên, M = còn nữa, MS = tôi là Master. Router ID cao hơn làm Master.',
+        display: `0x0${bits} (I=${fields.init ? 1 : 0} M=${fields.more ? 1 : 0} MS=${fields.master ? 1 : 0})` }, () => w.writeUint(bits, 1));
+      w.field({ name: 'ospf.ddseq', nameVi: 'DD Sequence', rfc: 'RFC 2328',
+        descriptionVi: 'Số thứ tự DBD. Slave trả lời bằng đúng số của Master.', display: String(fields.ddSeq) },
+        () => w.writeUint(fields.ddSeq, 4));
     }
     return w;
   },

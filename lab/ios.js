@@ -2487,7 +2487,7 @@ export function createCli(net) {
       if (a === 'ipv6') { d.ip6 = ''; d.gw6 = ''; d.slaac = false; return R(['IPv6 address/mask and router link-layer address cleared']); }
       return R(['clear ARG', '  ARG:', '    ip       Clear IPv4 address/mask, gateway, DNS, and DHCP', '    ipv6     Clear IPv6 address/mask and router link-layer address', '    arp      Clear arp table', '    neighbor Clear IPv6 neighbor table', '    hist     Clear the command history']);
     }
-    if (is('version', 2)) return R(['', 'Welcome to Virtual PC Simulator, version 0.6.2 (mô phỏng trong Packet Journey)', 'Dedicated to Daling.', 'Build time: Oct 27 2026', 'Copyright (c) 2007-2015, Paul Meng (mirnshi@gmail.com)', 'All rights reserved.', '', 'VPCS is free software, distributed under the terms of the "BSD" licence.', '']);
+    if (is('version', 2)) return R(['', 'Welcome to Virtual PC Simulator, version 0.6.2 (mô phỏng trong NetJourney)', 'Dedicated to Daling.', 'Build time: Oct 27 2026', 'Copyright (c) 2007-2015, Paul Meng (mirnshi@gmail.com)', 'All rights reserved.', '', 'VPCS is free software, distributed under the terms of the "BSD" licence.', '']);
     if (cmd === 'history' || is('history', 2)) return R((sess(d.id).hist || []).map((h, i) => `${String(i + 1).padStart(4)}  ${h}`));
     if (cmd === 'ipconfig' || cmd === 'tracert') return R([`Bad command: "${line}". Use ? for help.`, `(Lab: đây là VPCS, không phải Windows — dùng "${cmd === 'ipconfig' ? 'ip 10.0.0.10/24 10.0.0.1 hoặc show ip' : 'trace'}". Chuột phải PC → đổi sang dòng lệnh Windows nếu muốn.)`]);
     return R([`Bad command: "${line}". Use ? for help.`]);

@@ -31,7 +31,7 @@ export function build() {
     devices: [
       { id: 'pc', type: 'host', name: 'Máy trạm (supplicant)', x: 150, y: 130, color: '#2c5f8a', lines: [USER] },
       { id: 'sw', type: 'switch', name: 'Switch (authenticator)', x: 500, y: 130, lines: [SW.ip] },
-      { id: 'srv', type: 'host', name: 'RADIUS (ISE/NPS)', x: 850, y: 130, color: '#2e7d5b', lines: [SRV.ip, 'UDP 1812'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'RADIUS (ISE/NPS)', x: 850, y: 130, color: '#2e7d5b', lines: [SRV.ip, 'UDP 1812'] },
     ],
     links: [{ id: 'l1', a: 'pc', b: 'sw' }, { id: 'l2', a: 'sw', b: 'srv' }],
   };

@@ -27,7 +27,7 @@ export function build() {
       { id: 'att', type: 'host', name: 'Kẻ tấn công', x: 120, y: 150, color: '#a0433a', lines: ['cổng access VLAN 1', '= native VLAN của trunk'] },
       { id: 'sw1', type: 'switch', name: 'SW1', x: 380, y: 150, lines: ['Fa0/3 = VLAN 1'] },
       { id: 'sw2', type: 'switch', name: 'SW2', x: 640, y: 150, lines: ['Fa0/2 = VLAN 20'] },
-      { id: 'vic', type: 'host', name: 'Máy chủ VLAN 20', x: 890, y: 150, color: '#2e7d5b', lines: [VIC.ip] },
+      { id: 'vic', type: 'host', icon: 'server', name: 'Máy chủ VLAN 20', x: 890, y: 150, color: '#2e7d5b', lines: [VIC.ip] },
     ],
     links: [{ id: 'l1', a: 'att', b: 'sw1', bp: 'Fa0/3' }, { id: 'tr', a: 'sw1', b: 'sw2', labelMid: 'trunk, native VLAN 1' }, { id: 'l2', a: 'sw2', b: 'vic', ap: 'Fa0/2' }],
   };

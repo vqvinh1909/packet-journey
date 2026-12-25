@@ -26,7 +26,7 @@ export function build() {
     viewBox: '0 0 1000 260',
     devices: [
       { id: 'cli', type: 'host', name: 'Client', x: 200, y: 130, lines: ['192.168.1.10', `cổng ${CLI.port}`] },
-      { id: 'srv', type: 'host', name: 'Web Server', x: 760, y: 130, color: '#2e7d5b', lines: ['192.168.1.80', 'cổng 80 (HTTP)'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'Web Server', x: 760, y: 130, color: '#2e7d5b', lines: ['192.168.1.80', 'cổng 80 (HTTP)'] },
     ],
     links: [{ id: 'l', a: 'cli', b: 'srv', labelMid: 'TCP' }],
   };

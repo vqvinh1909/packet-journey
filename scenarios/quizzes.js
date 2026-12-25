@@ -3,6 +3,8 @@
 // Mỗi câu: { q, options:[...], correct: index, explainVi }
 
 import { HARD } from './quizzes-hard.js';
+import { FAULT } from './quizzes-fault.js';
+import { BANK as TROUBLE } from '../lab/trouble.js';
 import { QGEN, SC_GENS } from './quiz-gen.js';
 import { getScenario } from './index.js';
 import { BANK } from '../lab/ccna-exam.js';
@@ -286,13 +288,133 @@ export const QUIZZES = {
     { q: 'RADIUS gán VLAN cho người dùng bằng cách nào?', options: ['Gửi lệnh CLI tới switch', 'Thuộc tính Tunnel-Private-Group-ID trong Access-Accept', 'Qua DHCP option', 'Qua VTP'], correct: 1, explainVi: 'Kèm Tunnel-Type = VLAN và Tunnel-Medium-Type = 802.' },
     { q: 'Máy in không có supplicant thì dùng cách nào?', options: ['MAB: dùng địa chỉ MAC làm danh tính', 'PEAP', 'EAP-TLS', 'Không thể vào mạng'], correct: 0, explainVi: 'MAC Authentication Bypass yếu hơn vì MAC giả được, nên thường gán vào VLAN hạn chế.' },
   ],
+  's50-wifi-association': [
+    { q: 'Thứ tự đúng khi máy trạm vào một mạng Wi-Fi mở?', options: ['Association → Authentication → Probe', 'Probe → Authentication → Association', 'Authentication → Probe → Association', 'DHCP → Probe → Association'], correct: 1, explainVi: 'Tìm mạng (Beacon/Probe), xác thực Open System, rồi Association. Sau đó mới gửi dữ liệu như DHCP.' },
+    { q: 'Khung Data có ToDS = 1 (máy trạm gửi ra mạng dây). Địa chỉ 3 là gì?', options: ['BSSID của AP', 'MAC máy gửi', 'MAC đích cuối trên mạng dây', 'Luôn là broadcast'], correct: 2, explainVi: 'Địa chỉ 1 = AP nhận trên sóng, 2 = máy gửi, 3 = đích thật mà AP sẽ dùng làm MAC đích Ethernet.' },
+    { q: 'AP chuyển khung DHCP của laptop sang Ethernet. MAC nguồn của khung Ethernet là gì?', options: ['MAC của AP', 'MAC của laptop', 'BSSID', 'MAC của gateway'], correct: 1, explainVi: 'AP làm cầu nối nên giữ MAC laptop làm MAC nguồn, giống switch.' },
+    { q: 'Ẩn SSID có giấu được tên mạng không?', options: ['Có, hoàn toàn', 'Không: tên vẫn lộ trong Probe Request/Response của máy đã biết mạng', 'Có, nếu bật WPA2', 'Chỉ giấu với điện thoại'], correct: 1, explainVi: 'Ẩn SSID chỉ bỏ tên khỏi Beacon. Đây không phải biện pháp bảo mật.' },
+  ],
+  's51-wpa2-4way': [
+    { q: 'Trong WPA2-PSK, mật khẩu Wi-Fi được gửi đi ở bản tin nào?', options: ['Bản tin 1', 'Bản tin 2', 'Association Request', 'Không bản tin nào'], correct: 3, explainVi: 'Hai bên tự tính PMK từ mật khẩu và SSID. Trên sóng chỉ có nonce và MIC.' },
+    { q: 'PTK được tính từ những gì?', options: ['Chỉ mật khẩu', 'PMK, ANonce, SNonce và MAC hai bên', 'GTK và SSID', 'Chứng chỉ của AP'], correct: 1, explainVi: 'Hai nonce đổi mỗi lần kết nối nên PTK mỗi lần một khác.' },
+    { q: 'GTK dùng để làm gì?', options: ['Mã hoá khung unicast của một máy', 'Mã hoá broadcast/multicast cho mọi máy trong mạng', 'Tính MIC bản tin 2', 'Sinh PMK'], correct: 1, explainVi: 'Mọi máy cùng nhận một broadcast nên phải dùng chung khoá nhóm GTK. AP gửi GTK trong bản tin 3.' },
+    { q: 'Vì sao WPA3-Personal chống được dò mật khẩu ngoại tuyến?', options: ['Mật khẩu dài hơn', 'SAE buộc mỗi lần đoán phải trao đổi trực tiếp với AP', 'Không còn dùng mật khẩu', 'Mã hoá cả header 802.11'], correct: 1, explainVi: 'Bắt được gói SAE không đủ để thử mật khẩu ở nhà; mỗi lần thử phải nói chuyện với AP.' },
+  ],
+  's52-capwap-join': [
+    { q: 'CAPWAP dùng cổng nào?', options: ['TCP 5246 và 5247', 'UDP 5246 (điều khiển) và UDP 5247 (dữ liệu)', 'UDP 1812', 'TCP 443'], correct: 1, explainVi: 'Bản tin điều khiển được mã hoá DTLS; dữ liệu mặc định không mã hoá (có thể bật DTLS).' },
+    { q: 'WLC ở khác subnet. Cách phổ biến để AP biết IP của WLC?', options: ['DHCP option 43', 'DHCP option 3', 'ARP', 'STP'], correct: 0, explainVi: 'Option 43 dạng TLV type 0xF1 chứa danh sách IP WLC. Cách khác: DNS CISCO-CAPWAP-CONTROLLER.' },
+    { q: 'Với Split MAC, việc nào do WLC làm?', options: ['Phát Beacon', 'Gửi ACK', 'Xác thực và Association', 'Mã hoá khung trên sóng'], correct: 2, explainVi: 'Việc thời gian thực ở AP; việc quản lý (association, xác thực, roaming, RRM) ở WLC.' },
+    { q: 'Ở chế độ FlexConnect local switching, dữ liệu của người dùng ra mạng dây ở đâu?', options: ['Tại WLC', 'Ngay tại AP, vào VLAN tại chỗ', 'Tại RADIUS', 'Tại DHCP server'], correct: 1, explainVi: 'Hợp với chi nhánh xa: không phải kéo mọi dữ liệu về WLC trung tâm.' },
+  ],
+  's53-ntp': [
+    { q: 'NTP chạy trên giao thức và cổng nào?', options: ['TCP 123', 'UDP 123', 'UDP 514', 'UDP 161'], correct: 1, explainVi: 'Cả client và server đều dùng UDP 123.' },
+    { q: 'T1 = 10,0; T2 = 13,1; T3 = 13,2; T4 = 10,3 (giây). Offset là bao nhiêu?', options: ['+3,0 s', '+3,1 s', '+0,2 s', '−3,0 s'], correct: 0, explainVi: '((13,1 − 10,0) + (13,2 − 10,3)) / 2 = (3,1 + 2,9) / 2 = 3,0 s: client chậm 3 giây.' },
+    { q: 'Router đồng bộ theo server stratum 2 thì nó là stratum mấy?', options: ['1', '2', '3', '16'], correct: 2, explainVi: 'Mỗi tầng cộng 1. Stratum 16 nghĩa là chưa đồng bộ.' },
+    { q: 'Dấu * trước giờ trong log Cisco nghĩa là gì?', options: ['Log mức nặng', 'Giờ chưa được đồng bộ', 'Log đã gửi đi', 'Log bị lặp'], correct: 1, explainVi: 'Đồng bộ NTP xong thì dấu * mất.' },
+  ],
+  's54-syslog': [
+    { q: 'Facility local7 (23), severity 4. PRI là bao nhiêu?', options: ['27', '188', '187', '92'], correct: 1, explainVi: 'PRI = 23 × 8 + 4 = 188.' },
+    { q: '`logging trap notifications` (mức 5) gửi những log nào?', options: ['Chỉ mức 5', 'Mức 0 tới 5', 'Mức 5 tới 7', 'Mọi mức'], correct: 1, explainVi: 'Số càng nhỏ càng nặng; chọn mức N là gửi mọi log từ 0 tới N.' },
+    { q: 'Trong %LINK-3-UPDOWN, số 3 là gì?', options: ['Số cổng', 'Severity (Error)', 'Facility', 'Số lần lặp'], correct: 1, explainVi: 'Dạng %FACILITY-SEVERITY-MNEMONIC.' },
+    { q: 'Syslog truyền thống dùng gì?', options: ['TCP 514 có mã hoá', 'UDP 514, không xác nhận, không mã hoá', 'UDP 162', 'TCP 49'], correct: 1, explainVi: 'Cần tin cậy và bảo mật thì dùng Syslog qua TLS (TCP 6514).' },
+  ],
+  's55-snmp': [
+    { q: 'NMS hỏi agent ở cổng nào, Trap gửi tới cổng nào?', options: ['161 và 162', '162 và 161', '514 và 161', '123 và 162'], correct: 0, explainVi: 'Agent nghe UDP 161; NMS nhận Trap ở UDP 162.' },
+    { q: 'SNMP v2c xác thực bằng gì?', options: ['User và mật khẩu băm', 'Chuỗi community gửi dạng rõ', 'Chứng chỉ', 'Khoá chung mã hoá cả gói'], correct: 1, explainVi: 'Ai bắt được gói là có community. Mạng thật dùng SNMPv3 authPriv.' },
+    { q: 'ifInOctets tăng 750 000 000 trong 60 giây. Băng thông vào?', options: ['12,5 Mbit/s', '100 Mbit/s', '750 Mbit/s', '6 Mbit/s'], correct: 1, explainVi: '750 000 000 × 8 / 60 = 100 000 000 bit/s.' },
+    { q: 'Khác nhau giữa Trap và Inform?', options: ['Trap được xác nhận, Inform thì không', 'Inform được NMS xác nhận, Trap thì không', 'Inform dùng TCP', 'Không khác'], correct: 1, explainVi: 'Trap gửi rồi thôi, có thể mất. Inform chờ xác nhận và gửi lại.' },
+  ],
+  's56-telnet-ssh': [
+    { q: 'Vì sao Telnet nguy hiểm?', options: ['Chậm', 'Gửi mọi thứ dạng rõ, kể cả mật khẩu', 'Dùng UDP', 'Không chạy trên Cisco'], correct: 1, explainVi: 'Người nghe lén ghép các gói lại là ra mật khẩu.' },
+    { q: 'Lệnh nào cần trước khi `crypto key generate rsa` chạy được?', options: ['ip domain-name', 'ip routing', 'no shutdown', 'service password-encryption'], correct: 0, explainVi: 'Khoá RSA đặt tên theo hostname và domain-name.' },
+    { q: 'Lệnh nào chỉ cho SSH vào line vty?', options: ['transport input ssh', 'login local', 'ip ssh version 2', 'access-class 10 in'], correct: 0, explainVi: '`transport input ssh` chặn Telnet. `ip ssh version 2` chỉ tắt SSH v1.' },
+    { q: 'Trong phiên SSH, người nghe lén còn đọc được gì?', options: ['Mật khẩu', 'Các lệnh đã gõ', 'Dòng phiên bản và danh sách thuật toán', 'Không gì cả, kể cả IP'], correct: 2, explainVi: 'Trước NEWKEYS chưa có mã hoá. Sau đó chỉ thấy IP, cổng và độ dài gói.' },
+  ],
+  's57-tacacs-aaa': [
+    { q: 'TACACS+ dùng gì để vận chuyển?', options: ['UDP 1812', 'TCP 49', 'UDP 49', 'TCP 22'], correct: 1, explainVi: 'RADIUS mới dùng UDP 1812/1813.' },
+    { q: 'Điểm TACACS+ hơn RADIUS khi quản trị thiết bị?', options: ['Nhanh hơn', 'Cấp quyền cho từng lệnh và che cả thân gói', 'Không cần máy chủ', 'Dùng được cho 802.1X'], correct: 1, explainVi: 'TACACS+ tách xác thực, cấp quyền, ghi nhật ký; RADIUS gộp hai việc đầu.' },
+    { q: '`aaa authentication login default group tacacs+ local`. Máy chủ trả FAIL. Router làm gì?', options: ['Thử tài khoản local', 'Từ chối đăng nhập', 'Cho vào với quyền thấp', 'Thử lại TACACS+'], correct: 1, explainVi: 'Chỉ khi máy chủ không trả lời mới chuyển sang local.' },
+    { q: 'Ba chữ A của AAA là gì?', options: ['Access, Alert, Audit', 'Authentication, Authorization, Accounting', 'Admin, Account, Allow', 'Authentication, Access, Audit'], correct: 1, explainVi: 'Ai bạn là, bạn được làm gì, bạn đã làm gì.' },
+  ],
+  's58-etherchannel-lacp': [
+    { q: 'Cặp chế độ nào KHÔNG tạo được EtherChannel LACP?', options: ['active – active', 'active – passive', 'passive – passive', 'Cả ba đều được'], correct: 2, explainVi: 'Passive chỉ trả lời; hai bên cùng chờ thì không ai gửi LACPDU.' },
+    { q: 'LACPDU gửi tới MAC nào?', options: ['ff:ff:ff:ff:ff:ff', '01:80:c2:00:00:02', '01:00:0c:cc:cc:cc', 'MAC của switch bên kia'], correct: 1, explainVi: 'Địa chỉ Slow Protocols, EtherType 0x8809; switch không chuyển tiếp khung này.' },
+    { q: 'Po1 gồm 4 dây 1 Gbit/s. Một luồng TCP duy nhất chạy tối đa bao nhiêu?', options: ['4 Gbit/s', '2 Gbit/s', '1 Gbit/s', '250 Mbit/s'], correct: 2, explainVi: 'Một luồng luôn băm ra cùng một dây để giữ thứ tự gói.' },
+    { q: 'Vì sao STP không chặn dây thứ hai trong EtherChannel?', options: ['STP bị tắt', 'STP chỉ thấy một cổng logic Port-channel', 'Hai dây khác VLAN', 'Do LACP chặn thay'], correct: 1, explainVi: 'Các dây thành viên gộp thành một cổng nên không còn vòng lặp.' },
+  ],
+  's59-cdp-lldp': [
+    { q: 'Trong `show cdp neighbors`, cột Port ID là gì?', options: ['Cổng của mình', 'Cổng ở thiết bị hàng xóm', 'Số VLAN', 'Số TLV'], correct: 1, explainVi: 'Local Intrfce là cổng của mình, Port ID là cổng của bên kia.' },
+    { q: 'Thiết bị hãng khác không hiện trong `show cdp neighbors`. Cần làm gì?', options: ['Bật `lldp run`', 'Đổi cáp', 'Bật `cdp run`', 'Đặt IP cho cổng'], correct: 0, explainVi: 'CDP là của Cisco; hãng khác dùng LLDP, Cisco thường tắt LLDP mặc định.' },
+    { q: 'LLDP dùng EtherType nào?', options: ['0x0800', '0x8809', '0x88cc', '0x2000'], correct: 2, explainVi: '0x2000 là PID của CDP trong SNAP, 0x8809 là LACP.' },
+    { q: 'Vì sao nên tắt CDP ở cổng ra Internet?', options: ['Tốn băng thông', 'Lộ dòng máy, phiên bản IOS và IP quản trị', 'Gây vòng lặp', 'Làm chậm định tuyến'], correct: 1, explainVi: 'Kẻ tấn công dùng phiên bản IOS để tra lỗ hổng. Dùng `no cdp enable` trên cổng đó.' },
+  ],
+  's60-longest-match-floating': [
+    { q: 'Bảng có 10.0.0.0/8, 10.1.0.0/16, 10.1.1.0/24. Gói tới 10.1.2.5 dùng tuyến nào?', options: ['10.0.0.0/8', '10.1.0.0/16', '10.1.1.0/24', 'Tuyến mặc định'], correct: 1, explainVi: '10.1.2.5 không thuộc 10.1.1.0/24; tuyến dài nhất còn khớp là /16.' },
+    { q: '`ip route 10.1.5.0 255.255.255.0 172.16.4.2 200`: số 200 là gì?', options: ['Metric', 'Administrative Distance', 'Số VLAN', 'Thời gian chờ'], correct: 1, explainVi: 'AD 200 lớn hơn AD tuyến chính nên chỉ vào bảng khi tuyến chính mất.' },
+    { q: 'Floating route làm dự phòng cho tuyến OSPF (AD 110). AD tối thiểu nên đặt?', options: ['1', '90', '100', 'Lớn hơn 110'], correct: 3, explainVi: 'AD phải lớn hơn tuyến cần dự phòng.' },
+    { q: 'Cổng ra vẫn up nhưng router bên kia hỏng. Floating route có tự chuyển không?', options: ['Có', 'Không, cần IP SLA + track', 'Có sau 3 phút', 'Chỉ khi có OSPF'], correct: 1, explainVi: 'Tuyến tĩnh chỉ bị gỡ khi cổng ra down hoặc next hop không còn trong bảng định tuyến.' },
+  ],
+  's61-tcp-reliability': [
+    { q: 'Client đã nhận byte 1–1000 và 2001–3000. ACK gửi đi là bao nhiêu?', options: ['1001', '2001', '3001', '1000'], correct: 0, explainVi: 'ACK là tích luỹ: byte kế tiếp còn thiếu là 1001.' },
+    { q: 'Điều gì kích hoạt Fast Retransmit?', options: ['1 ACK trùng', '3 ACK trùng', 'Window = 0', 'Nhận FIN'], correct: 1, explainVi: 'Ba ACK trùng cho thấy gói sau đã tới nhưng một gói bị mất.' },
+    { q: 'Client gửi ACK với Window = 0 nghĩa là gì?', options: ['Đóng kết nối', 'Tạm dừng gửi vì bộ đệm nhận đầy', 'Mạng bị nghẽn', 'Gói bị lỗi'], correct: 1, explainVi: 'Đây là kiểm soát luồng do bên nhận quyết định.' },
+    { q: 'FIN có chiếm một số thứ tự không?', options: ['Có, giống SYN', 'Không', 'Chỉ khi có dữ liệu', 'Chỉ ở phía client'], correct: 0, explainVi: 'Vì vậy ACK cho FIN bằng seq của FIN cộng 1.' },
+  ],
+  's62-gre-tunnel': [
+    { q: 'GRE dùng IP protocol số mấy?', options: ['17', '47', '50', '112'], correct: 1, explainVi: '50 là ESP (IPsec), 112 là VRRP.' },
+    { q: 'GRE thêm bao nhiêu byte vào mỗi gói (không có key)?', options: ['4', '20', '24', '58'], correct: 2, explainVi: '20 byte IP ngoài + 4 byte GRE. Vì thế đặt ip mtu 1476.' },
+    { q: 'GRE có mã hoá dữ liệu không?', options: ['Có, AES', 'Không; cần chạy trong IPsec', 'Chỉ mã hoá IP trong', 'Chỉ khi có key'], correct: 1, explainVi: 'Tunnel key chỉ để phân biệt đường hầm, không phải khoá mã hoá.' },
+    { q: 'Lợi ích của GRE so với IPsec thuần (policy-based)?', options: ['Bảo mật hơn', 'Chở được multicast nên chạy được OSPF/EIGRP', 'Không cần IP công cộng', 'Nhanh hơn mọi lúc'], correct: 1, explainVi: 'GRE tạo một cổng ảo nên giao thức định tuyến chạy qua như một dây thật.' },
+  ],
+  's63-vrrp': [
+    { q: 'MAC ảo của VRRP nhóm 5?', options: ['00:00:0c:07:ac:05', '00:00:5e:00:01:05', '01:00:5e:00:00:12', '00:00:5e:00:02:05'], correct: 1, explainVi: '00:00:0c:07:ac:XX là của HSRP.' },
+    { q: 'VRRP Advertisement gửi tới đâu?', options: ['224.0.0.2 UDP 1985', '224.0.0.18, IP protocol 112', '255.255.255.255', '224.0.0.5'], correct: 1, explainVi: 'HSRP mới dùng 224.0.0.2, UDP 1985.' },
+    { q: 'Preempt trong VRRP mặc định thế nào?', options: ['Bật', 'Tắt', 'Chỉ bật trên Master', 'Không có preempt'], correct: 0, explainVi: 'Ngược với HSRP, nơi phải gõ preempt.' },
+    { q: 'Backup priority 100, interval 1 s. Master Down Interval?', options: ['3 s', '3,609 s', '10 s', '1 s'], correct: 1, explainVi: '3 × 1 + (256 − 100)/256 ≈ 3,609 s.' },
+  ],
+  's64-static-nat': [
+    { q: 'Khách ngoài Internet gọi vào IP public có NAT tĩnh. Router đổi địa chỉ nào của gói đi vào?', options: ['IP nguồn', 'IP đích', 'Cả hai', 'Không đổi'], correct: 1, explainVi: 'Chiều vào đổi đích từ inside global về inside local; chiều ra đổi nguồn.' },
+    { q: 'NAT tĩnh khác PAT ở điểm nào?', options: ['NAT tĩnh mã hoá gói', 'PAT không đổi IP', 'NAT tĩnh chỉ dùng cho IPv6', 'Dòng NAT tĩnh có sẵn nên bên ngoài chủ động gọi vào được'], correct: 3, explainVi: 'PAT chỉ tạo dòng khi máy bên trong gửi ra trước.' },
+    { q: 'Lệnh nào mở cổng 8080 bên ngoài về cổng 80 của 192.168.10.90?', options: ['ip nat inside source static tcp 192.168.10.90 80 203.0.113.1 8080', 'ip nat inside source static tcp 203.0.113.1 8080 192.168.10.90 80', 'ip nat outside source static 192.168.10.90 8080', 'access-list 1 permit 192.168.10.90 eq 8080'], correct: 0, explainVi: 'Thứ tự: inside local và cổng của nó, rồi tới inside global và cổng của nó.' },
+    { q: 'Port forwarding đã đúng, SYN vào tới server nhưng khách không nhận được trả lời. Kiểm gì trước?', options: ['Độ dài cáp', 'Phiên bản HTTP', 'Default gateway của server', 'Tên miền'], correct: 2, explainVi: 'Thiếu gateway thì server không gửi được gói về cho IP ở mạng khác.' },
+  ],
+  's65-stateful-firewall': [
+    { q: 'Firewall có trạng thái ghi nhớ một kết nối TCP bằng gì?', options: ['Địa chỉ MAC', 'Tên miền', 'Chỉ số thứ tự TCP', 'IP và cổng hai đầu cùng giao thức'], correct: 3, explainVi: 'Đó là bộ 5 thông tin (5-tuple). Ngoài ra còn kiểm cờ và số thứ tự.' },
+    { q: 'Chính sách outside → inside cấm hết. Trả lời của web vẫn vào được vì?', options: ['Cổng 443 luôn được mở', 'Gói khớp phiên đã có trong bảng', 'PC gửi yêu cầu mở cổng', 'Firewall chỉ chặn UDP'], correct: 1, explainVi: 'Bảng phiên được tra trước chính sách.' },
+    { q: 'ACL \'permit tcp any any established\' cho qua gói nào?', options: ['Gói có cờ ACK hoặc RST', 'Gói thuộc phiên đang mở', 'Mọi gói SYN', 'Chỉ gói mã hoá'], correct: 0, explainVi: 'Nó chỉ nhìn cờ nên bị gói ACK giả lừa được.' },
+    { q: 'Chiều đi qua firewall A, chiều về qua firewall B. Điều gì xảy ra?', options: ['Nhanh gấp đôi', 'Không ảnh hưởng', 'B bỏ gói vì không có phiên', 'A gửi lại gói cho B'], correct: 2, explainVi: 'Định tuyến lệch làm hỏng kiểm tra trạng thái, trừ khi hai firewall đồng bộ phiên.' },
+  ],
+  's66-netflow': [
+    { q: 'Một luồng NetFlow truyền thống được nhận diện bằng 7 trường. Trường nào KHÔNG nằm trong đó?', options: ['Cổng nguồn', 'ToS', 'Số thứ tự TCP', 'Cổng vào của router'], correct: 2, explainVi: 'Bảy trường: IP nguồn, IP đích, cổng nguồn, cổng đích, giao thức, ToS, interface vào.' },
+    { q: 'SNMP báo cổng WAN đầy 90%. Muốn biết máy nào gây ra thì dùng?', options: ['NetFlow', 'Syslog', 'CDP', 'NTP'], correct: 0, explainVi: 'SNMP đếm tổng số byte theo cổng, NetFlow tách theo từng cặp nói chuyện.' },
+    { q: 'Vì sao nên giảm active timeout từ 30 phút xuống 60 giây?', options: ['Để tiết kiệm băng thông WAN', 'Để luồng dài hiện lên biểu đồ sớm và đúng thời điểm', 'Để mã hoá NetFlow', 'Để bỏ qua luồng UDP'], correct: 1, explainVi: 'Luồng dài chỉ được xuất khi hết active timeout.' },
+    { q: 'Trong NetFlow v9, template dùng để làm gì?', options: ['Mã hoá dữ liệu', 'Chọn collector', 'Nén gói', 'Mô tả bản ghi gồm những trường nào'], correct: 3, explainVi: 'Collector chưa có template thì chưa đọc được Data FlowSet.' },
+  ],
+  's67-igmp-snooping': [
+    { q: 'Switch tắt IGMP snooping nhận khung multicast sẽ làm gì?', options: ['Bỏ khung', 'Đẩy ra mọi cổng trong VLAN trừ cổng vào', 'Gửi tới router', 'Hỏi ARP'], correct: 1, explainVi: 'MAC multicast không bao giờ là MAC nguồn nên không có trong bảng MAC.' },
+    { q: 'IGMPv2 Leave gửi tới địa chỉ nào?', options: ['224.0.0.1', '255.255.255.255', '224.0.0.2', 'Địa chỉ của nhóm'], correct: 2, explainVi: '224.0.0.2 là mọi router. Report thì gửi tới chính địa chỉ nhóm.' },
+    { q: 'VLAN không có router multicast, video chạy khoảng 4 phút rồi tắt. Cách sửa?', options: ['Bật ip igmp snooping querier trên một switch', 'Tắt STP', 'Đổi sang cáp quang', 'Tăng TTL của video'], correct: 0, explainVi: 'Không ai gửi Query thì máy xem không gửi lại Report, và switch xoá cổng khỏi nhóm.' },
+    { q: 'Với IGMP snooping, cổng nào luôn nhận mọi luồng multicast?', options: ['Cổng của máy có IP nhỏ nhất', 'Cổng access đầu tiên', 'Không cổng nào', 'Cổng có router multicast (mrouter)'], correct: 3, explainVi: 'Người xem có thể ở mạng khác nên router cần nhận luồng để chuyển tiếp.' },
+  ],
+  's68-pppoe': [
+    { q: 'Thứ tự đúng của bốn gói tìm kiếm PPPoE?', options: ['PADO, PADI, PADS, PADR', 'PADI, PADO, PADR, PADS', 'PADR, PADS, PADI, PADO', 'PADI, PADR, PADO, PADS'], correct: 1, explainVi: 'Initiation, Offer, Request, Session-confirmation.' },
+    { q: 'MTU của cổng Dialer dùng PPPoE thường là?', options: ['1500', '1460', '1492', '1400'], correct: 2, explainVi: '1500 trừ 6 byte PPPoE và 2 byte PPP.' },
+    { q: 'PPPoE xong, ping được nhưng nhiều trang HTTPS treo. Lệnh nào thường sửa được?', options: ['ip tcp adjust-mss 1452', 'no ip nat inside', 'spanning-tree portfast', 'ip mtu 9000'], correct: 0, explainVi: 'MSS 1452 = 1492 − 40, giúp hai đầu không gửi gói quá lớn.' },
+    { q: 'Trong CHAP, thứ gì KHÔNG đi qua đường truyền?', options: ['Số ngẫu nhiên', 'Tên đăng nhập', 'Mã băm trả lời', 'Mật khẩu'], correct: 3, explainVi: 'Hai bên cùng tính MD5 từ mật khẩu; bản thân mật khẩu không được gửi.' },
+  ],
+  's69-quic-http3': [
+    { q: 'HTTP/3 chạy trên gì?', options: ['TCP 443', 'SCTP', 'QUIC, trên UDP 443', 'ICMP'], correct: 2, explainVi: 'QUIC là giao thức vận chuyển nằm trên UDP.' },
+    { q: 'Lần đầu kết nối, QUIC cần mấy vòng đi về trước khi gửi yêu cầu web?', options: ['1', '2', '3', '4'], correct: 0, explainVi: 'TCP cộng TLS 1.3 cần 2 vòng. QUIC gộp chung một vòng.' },
+    { q: 'Đổi từ Wi-Fi sang 4G mà kết nối QUIC không đứt nhờ?', options: ['Địa chỉ MAC', 'Số thứ tự TCP', 'DNS', 'Connection ID'], correct: 3, explainVi: 'TCP nhận diện kết nối bằng IP và cổng nên đổi IP là đứt.' },
+    { q: 'Firewall công ty chặn UDP 443. Người dùng mở trang có HTTP/3 sẽ thấy gì?', options: ['Trang báo lỗi chứng chỉ', 'Trang vẫn mở, trình duyệt quay về TCP với HTTP/2', 'Không vào được mạng', 'Trang chỉ hiện chữ'], correct: 1, explainVi: 'Trình duyệt luôn có đường lui là TCP 443.' },
+  ],
 };
 
 export function quizFor(id) {
   return QUIZZES[id] || null;
 }
 
-for (const [id, qs] of Object.entries(HARD)) QUIZZES[id] = [...(QUIZZES[id] || []), ...qs];
+for (const [id, qs] of Object.entries({ ...HARD, ...FAULT })) QUIZZES[id] = [...(QUIZZES[id] || []), ...qs];
 
 /** Số câu mỗi lần làm quiz; Lộ trình tính đạt khi đúng từ 60% số này. */
 export const QUIZ_LEN = 40;
@@ -328,11 +450,13 @@ export function buildQuiz(id, rnd = Math.random, n = QUIZ_LEN, seen = new Set())
   if (!QUIZZES[id]) return null;
   const short = id.slice(0, 3), stage = stageOf(short), dom = CCNA_STAGES[stage?.id];
   const own = [...QUIZZES[id], ...(SC_GENS[short] || []).flatMap((g) => variants(QGEN[g], 3, rnd))];
+  const fault = stage?.id === 'fault'; // sự cố: chỉ hỏi về sự cố
   // CCNA: kịch bản cùng nhóm; ngoài CCNA: mọi kịch bản CCNP với nhau
-  const peers = Object.keys(QUIZZES).filter((k) => k !== id && (dom ? stageOf(k.slice(0, 3)) === stage : !ccnaShorts.has(k.slice(0, 3))));
+  const peers = Object.keys(QUIZZES).filter((k) => k !== id && (dom || fault ? stageOf(k.slice(0, 3)) === stage : !ccnaShorts.has(k.slice(0, 3))));
   const extra = [
     ...peers.flatMap((k) => QUIZZES[k].map((q) => ({ ...q, from: `Cùng nhóm: ${titleOf(k)}` }))),
     ...(dom ? BANK.filter((b) => b[0] === dom && Array.isArray(b[2]) && Number.isInteger(b[3])).map(([, q, options, correct, explainVi]) => ({ q, options, correct, explainVi, from: 'Ngân hàng thi thử' })) : []),
+    ...(fault ? TROUBLE.map(([, , q, ev, options, explainVi]) => ({ q: ev ? `${q}\n${ev}` : q, options, correct: 0, explainVi, from: 'Quiz sự cố' })) : []),
   ];
   const fresh = (q) => !seen.has(q.q);
   // câu của chính kịch bản luôn có; phần còn lại ưu tiên câu chưa gặp

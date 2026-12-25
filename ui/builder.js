@@ -10,7 +10,7 @@ function field(id, label, value, hint) {
 export function openBuilder(onRun) {
   document.querySelector('.modal-backdrop')?.remove();
   const back = document.createElement('div');
-  back.className = 'modal-backdrop';
+  back.className = 'modal-backdrop'; back.dataset.nav = 'btn-builder';
   const modal = document.createElement('div');
   modal.className = 'modal';
   back.appendChild(modal);

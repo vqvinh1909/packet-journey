@@ -1,8 +1,8 @@
 // i18n/en.js — English UI strings. (Scenario explanations are Vietnamese in M1;
 // full bilingual content comes in M4 per the spec.)
 export default {
-  appTitle: 'Packet Journey',
-  appSub: 'A packet’s journey through every layer and device',
+  appTitle: 'NetJourney',
+  appSub: 'Learn networking with simulations, labs and real faults',
   scenario: 'Scenario',
   theme: 'Theme',
   lang: 'Language',
@@ -14,6 +14,7 @@ export default {
   tabFields: 'Field tree',
   tabHex: 'Hex / Binary',
   tabExplain: 'Explanation',
+  tabNote: 'Notes',
   first: 'First',
   prev: 'Prev',
   playPause: 'Play/Pause',
@@ -33,7 +34,7 @@ export default {
   forward: 'Forward',
   inspect: 'Inspect',
   simplifyTitle: 'Simplified vs. reality:',
-  osi: { 2: 'Layer 2 · Data Link', 2.5: 'Between L2–L3', 3: 'Layer 3 · Network', 4: 'Layer 4 · Transport', 7: 'Layer 7 · Application' },
+  osi: { 1: 'Layer 1 · Physical', 2: 'Layer 2 · Data Link', 2.5: 'Between L2–L3', 3: 'Layer 3 · Network', 4: 'Layer 4 · Transport', 7: 'Layer 7 · Application' },
   colArp: ['IP', 'MAC'],
   colMac: ['MAC', 'Port'],
   colRoute: ['Network', 'Prefix', 'Next hop', 'Iface', 'Type'],

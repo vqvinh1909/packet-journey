@@ -16,7 +16,7 @@ const hx = (n) => n.toString(16).padStart(2, '0');
 test('mọi gói IPv4/IPv6 của 40 kịch bản: checksum, độ dài, MAC multicast đúng', () => {
   const bad = [];
   for (const s of SCENARIOS) for (const e of built[s.meta.id].events) {
-    const b = e.packet?.bytes; if (!b?.length) continue;
+    const b = e.packet?.bytes; if (!b?.length || e.packet.layers[0].proto !== 'ethernet') continue; // khung 802.11 rà ở tests/wifi.test.js
     const at = `${s.meta.id} "${e.titleVi}"`;
     const dst = [...b.slice(0, 6)].map(hx).join(':');
     let off = 12, et = (b[off] << 8) | b[off + 1];

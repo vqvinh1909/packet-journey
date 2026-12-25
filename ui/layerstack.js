@@ -22,12 +22,12 @@ export function renderLayerStack(container, step, t) {
     const row = l.osiLayer === 2.5 ? 2 : rowOf(l.osiLayer);
     if (byRow[row]) byRow[row].push(l.osiLayer === 2.5 ? `${l.name} (L2↔L3)` : l.name);
   }
-  byRow[1].push('Bits trên dây (đồng/quang/sóng)');
+  byRow[1].push('Bits trên dây (đồng, quang, sóng)');
 
   for (const r of ROWS) {
     const div = document.createElement('div');
     const isActive = active != null && rowOf(active) === r.key;
-    div.className = 'layer' + (isActive ? ' active' : '');
+    div.className = `layer l${r.key}` + (isActive ? ' active' : byRow[r.key].length ? '' : ' empty');
     const protos = byRow[r.key];
     div.innerHTML =
       `<div class="ly-osi">${esc(t('osi.' + r.osi) || 'L' + r.osi)}</div>` +

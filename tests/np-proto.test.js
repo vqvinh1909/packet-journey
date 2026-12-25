@@ -32,6 +32,7 @@ test('NHRP: Packet Size bằng số byte thật, có và không có CIE', () => 
     const b = bytes('nhrp', f);
     assert.equal(u16(b, 10), b.length);
     assert.equal(internetChecksum(b), 0);
+    if (f.cie) assert.deepEqual([...b.slice(-20)], [0, 24, 0, 0, 0x05, 0x78, 0x1c, 0x20, 4, 0, 4, 0, 30, 0, 0, 2, 192, 168, 2, 0], 'CIE theo RFC 2332 5.2.0.1: có 2 byte Unused trước MTU');
   }
 });
 

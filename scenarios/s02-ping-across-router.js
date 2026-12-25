@@ -225,7 +225,7 @@ export function build() {
   });
 
   sim.emit({
-    kind: 'transit', fromDevice: 'pc1', toDevice: 'pc1', side: 'decap', activeLayer: 3,
+    kind: 'process', atDevice: 'pc1', side: 'decap', activeLayer: 3,
     titleVi: 'PC1 nhận Echo Reply — ping thành công',
     packet: replyAtPc1,
     explanationVi:

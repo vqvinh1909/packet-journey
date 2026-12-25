@@ -28,6 +28,10 @@ import vxlan from './vxlan.js';
 import { igmp, pim, gre, nhrp, lisp, bfd, ldp, esp } from './np.js';
 import { sip, rtp, rtcp } from './voice.js';
 import { tls, ike, eapol, radius } from './sec.js';
+import { wlan, snap, eapolKey, capwap } from './wifi.js';
+import { ntp, syslog, snmp, telnet, ssh, tacacs } from './mgmt.js';
+import { lacp, cdp, lldp, vrrp } from './link.js';
+import { pppoe, ppp, netflow, quic } from './wan.js';
 
 export const PROTOCOLS = {
   ethernet,
@@ -68,6 +72,24 @@ export const PROTOCOLS = {
   ike,
   eapol,
   radius,
+  wlan,
+  snap,
+  eapolKey,
+  capwap,
+  ntp,
+  syslog,
+  snmp,
+  telnet,
+  ssh,
+  tacacs,
+  lacp,
+  cdp,
+  lldp,
+  vrrp,
+  pppoe,
+  ppp,
+  netflow,
+  quic,
 };
 
 export function getProtocol(id) {

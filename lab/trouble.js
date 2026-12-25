@@ -1,0 +1,302 @@
+// lab/trouble.js — "🔧 Quiz sự cố": câu hỏi trắc nghiệm xử lý sự cố mạng theo kiểu ticket.
+// Mỗi câu: triệu chứng (+ kết quả lệnh show/ping/log nếu có) → chọn nguyên nhân hoặc hướng sửa đúng.
+// Dữ liệu: [nhóm, mức 1–3, triệu chứng, bằng chứng ('' nếu không có), 4 lựa chọn (ĐÚNG ĐỨNG ĐẦU), giải thích].
+// pick() chọn câu theo nhóm/mức và trộn lựa chọn; thống kê theo nhóm giống lab/subnet.js.
+
+import { CATS2, BANK2 } from './trouble-bank2.js';
+import { CATS3, BANK3 } from './trouble-bank3.js';
+
+export const CATS = {
+  l1: 'Lớp 1: cáp, cổng, duplex',
+  vlan: 'VLAN, trunk, router-on-a-stick',
+  stp: 'STP và vòng lặp lớp 2',
+  ip: 'Địa chỉ IP, mask, gateway',
+  dhcp: 'DHCP và DNS',
+  route: 'Định tuyến (static, OSPF)',
+  acl: 'ACL',
+  nat: 'NAT và ra Internet',
+  ...CATS2,
+  ...CATS3,
+};
+
+const BASE = [
+  // ------------------------------------------------------------------ l1
+  ['l1', 1, 'Vừa lắp thêm một switch, cổng Gi0/1 nối lên core cho kết quả dưới đây và PC phía sau không có mạng. Bước đúng?',
+    'Gi0/1 is administratively down, line protocol is down',
+    ['Vào interface Gi0/1 gõ no shutdown', 'Thay cáp chéo bằng cáp thẳng', 'Gán IP cho Gi0/1', 'Xoá bảng ARP'],
+    '"administratively down" nghĩa là cổng bị tắt bằng lệnh shutdown. Cáp, IP hay ARP chưa phải vấn đề ở đây.'],
+  ['l1', 1, 'Cắm PC vào Fa0/3 nhưng cổng báo notconnect và đèn link không sáng. Việc nên kiểm tra đầu tiên?',
+    'Fa0/3   notconnect   1   auto   auto   10/100BaseTX',
+    ['Cáp, đầu nối và đầu bên kia (card mạng có bật không)', 'Bảng định tuyến của router', 'VLAN gán cho cổng', 'Cấu hình DNS của PC'],
+    'notconnect là chưa có tín hiệu lớp 1. VLAN, định tuyến, DNS chỉ có nghĩa khi link đã lên. Xử lý sự cố đi từ lớp 1 lên trên.'],
+  ['l1', 1, 'PC không ra mạng. Cách tiếp cận nào đúng với phương pháp xử lý sự cố theo mô hình OSI?',
+    '',
+    ['Kiểm tra link và cáp trước, rồi lên lớp 2, lớp 3, lọc gói', 'Sửa ngay bảng định tuyến vì hay là nguyên nhân nhất', 'Khởi động lại mọi thiết bị trước', 'Đổi toàn bộ IP của mạng'],
+    'Lỗi ở lớp thấp làm hỏng mọi lớp trên, nên đi từ dưới lên (hoặc chia đôi) để khỏi mất công sửa cấu hình lớp trên khi cáp hỏng.'],
+  ['l1', 2, 'Hai router nối serial, đầu A cấu hình encapsulation ppp, đầu B để mặc định (HDLC). Router A báo gì và vì sao?',
+    'Serial0/0/0 is up, line protocol is down',
+    ['Encapsulation hai đầu không khớp nên giao thức lớp 2 không lên', 'Đầu B quên cấu hình IP', 'ACL đang chặn', 'STP chặn cổng'],
+    'Lớp 1 up nhưng lớp 2 down: encapsulation lệch (hoặc thiếu clock rate ở đầu DCE). Đây là mẫu "up/down" kinh điển.'],
+  ['l1', 2, 'Một đầu link cố định 100/full, đầu kia để auto. Người dùng than mạng chậm, link vẫn up. Dấu hiệu điển hình?',
+    '  1250 late collision\n  3128 input errors, 3128 CRC',
+    ['Duplex mismatch: đầu auto tụt về half-duplex, tăng late collision và CRC', 'Switch đang chạy STP', 'DHCP hết địa chỉ', 'NAT không dịch'],
+    'Khi đầu kia bị tắt negotiation, đầu auto chỉ dò được tốc độ và rơi về half-duplex. Link vẫn lên nhưng lỗi tăng. Sửa: để auto ở cả hai đầu hoặc cố định giống nhau.'],
+  ['l1', 2, 'Sau khi cắm một thiết bị lạ vào Fa0/5 (đang bật port-security), cổng ngừng hoạt động. Cách khôi phục đúng?',
+    '%PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/5, putting Fa0/5 in err-disable state',
+    ['Gỡ thiết bị vi phạm, rồi shutdown / no shutdown cổng (hoặc bật errdisable recovery)', 'Tắt STP trên switch', 'Gán lại IP cho cổng', 'Reload router'],
+    'err-disable do port-security tự khoá cổng. Phải xử lý nguyên nhân (MAC lạ) rồi mới đưa cổng về lại bằng shutdown và no shutdown.'],
+
+  // ------------------------------------------------------------------ vlan
+  ['vlan', 1, 'PC cắm vào Fa0/4 (access VLAN 20) nhưng gateway của PC là router ở VLAN 10. Ping gateway thất bại. Nguyên nhân?',
+    'Fa0/4   active   20   (VLAN 20)',
+    ['Cổng gán sai VLAN: PC nằm khác VLAN với gateway', 'Switch thiếu route mặc định', 'Router thiếu NAT', 'Cáp bị đứt'],
+    'Hai thiết bị khác VLAN là hai broadcast domain khác nhau, không liên lạc được nếu không qua router. Sửa bằng switchport access vlan 10.'],
+  ['vlan', 2, 'Hai PC cùng VLAN 10 ở hai switch khác nhau không ping được, trunk giữa hai switch đang up. Bạn đọc được kết quả bên dưới. Nguyên nhân?',
+    'Port   Mode   Encapsulation   Status    Native vlan\nGi0/1  on     802.1q          trunking  1\n\nPort   Vlans allowed on trunk\nGi0/1  1,20,30',
+    ['VLAN 10 không nằm trong danh sách allowed của trunk: switchport trunk allowed vlan add 10', 'Native VLAN phải đổi thành 10', 'Cần bật ip routing trên cả hai switch', 'STP đang ở mode rapid'],
+    'Trunk chỉ chuyển VLAN trong allowed list. VLAN 10 bị thiếu nên khung VLAN 10 không qua được.'],
+  ['vlan', 2, 'Log liên tục báo lỗi dưới đây, một số khung không đi đúng VLAN. Nguyên nhân?',
+    '%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on GigabitEthernet0/1 (1), with SW2 GigabitEthernet0/1 (99).',
+    ['Hai đầu trunk cấu hình native VLAN khác nhau (1 và 99)', 'Trunk dùng ISL ở một đầu và dot1Q ở đầu kia', 'Pool DHCP hết địa chỉ', 'ACL chặn CDP'],
+    'Khung không gắn tag đi qua trunk bị gán vào native VLAN khác nhau ở hai đầu, gây rò VLAN. Đặt native giống nhau bằng switchport trunk native vlan.'],
+  ['vlan', 2, 'Router-on-a-stick: sub-interface VLAN 10 như dưới đây nhưng PC VLAN 10 không ping được gateway 192.168.10.1. Thiếu gì?',
+    'interface GigabitEthernet0/0.10\n ip address 192.168.10.1 255.255.255.0',
+    ['Lệnh encapsulation dot1Q 10 trên sub-interface', 'Lệnh ip routing', 'Lệnh no switchport', 'Lệnh ip nat inside'],
+    'Sub-interface cần encapsulation dot1Q <vlan> để biết tag nào thuộc nó. Thiếu lệnh này, nó không nhận khung VLAN 10.'],
+  ['vlan', 2, 'Router-on-a-stick: chỉ VLAN 10 thông, VLAN 20 và 30 không ra khỏi VLAN. Cổng switch nối router đang được cấu hình như bên dưới. Sửa thế nào?',
+    'interface FastEthernet0/1\n switchport mode access\n switchport access vlan 10',
+    ['Đổi cổng sang switchport mode trunk', 'Thêm vlan 20 và 30 vào database', 'Bật CDP', 'Đổi sub-interface sang địa chỉ khác'],
+    'Cổng access chỉ mang một VLAN (không tag). Router cần nhận nhiều VLAN có tag qua một link nên cổng phải là trunk.'],
+  ['vlan', 3, 'Hai switch nối bằng cổng cùng cấu hình mặc định (dynamic auto) nhưng show interfaces trunk không có gì. Giải thích và cách sửa?',
+    'SW1# show interfaces trunk\n(không có kết quả)',
+    ['auto + auto không ai chủ động đàm phán trunk: đặt một đầu desirable hoặc cả hai mode trunk', 'Phải đổi native VLAN', 'Phải tắt VTP', 'Lỗi chỉ xảy ra với cáp chéo'],
+    'dynamic auto chỉ trở thành trunk khi đầu kia chủ động (trunk hoặc desirable). Hai đầu auto cùng chờ nhau và rơi về access.'],
+
+  // ------------------------------------------------------------------ stp
+  ['stp', 1, 'Mạng đột ngột chậm, mọi đèn switch nhấp nháy liên tục, CPU cao, log báo MAC liên tục nhảy giữa các cổng. Chẩn đoán đầu tiên?',
+    '%SW_MATM-4-MACFLAP_NOTIF: Host 0050.7966.6801 in vlan 1 is flapping between port Fa0/1 and port Fa0/2',
+    ['Vòng lặp lớp 2 (broadcast storm), STP bị tắt hoặc bị phá', 'DNS server hỏng', 'Router thiếu default route', 'Hết địa chỉ DHCP'],
+    'MAC flap giữa hai cổng và lưu lượng đầy mạng là dấu hiệu vòng lặp lớp 2. Kiểm tra STP và các cáp nối vòng.'],
+  ['stp', 1, 'PC cắm vào cổng switch phải đợi khoảng 30 giây mới có mạng, và lần đầu hay nhận 169.254.x.x. Cách khắc phục cho cổng access?',
+    '',
+    ['Bật spanning-tree portfast trên cổng nối PC', 'Tắt STP toàn mạng', 'Tăng priority của switch', 'Đổi sang cáp chéo'],
+    'Mặc định cổng đi qua Listening và Learning (khoảng 30 giây) trước khi Forwarding. PortFast cho cổng access lên ngay.'],
+  ['stp', 2, 'Một switch access cũ ở rìa bỗng trở thành Root Bridge, lưu lượng đi đường vòng. Cách sửa đúng?',
+    'SW-Access# show spanning-tree\n  This bridge is the root',
+    ['Đặt priority của switch core thấp hơn (root primary) và dùng root guard ở cổng xuống access', 'Tắt cổng uplink của core', 'Đổi VLAN native', 'Tăng cost trên PC'],
+    'Root là switch có Bridge ID nhỏ nhất. Cố định root bằng priority thấp trên core, thêm root guard để thiết bị lạ không cướp vai trò.'],
+  ['stp', 2, 'Cổng bị tự tắt và hiện log này sau khi nhân viên mang switch mini về cắm vào bàn. Điều gì xảy ra?',
+    '%SPANTREE-2-BLOCK_BPDUGUARD: Received BPDU on port Fa0/2 with BPDU Guard enabled. Disabling port.',
+    ['BPDU Guard đã tắt cổng PortFast khi nhận BPDU từ thiết bị switch lạ', 'Port-security phát hiện MAC thứ hai', 'ACL chặn BPDU', 'Cổng hết hạn DHCP lease'],
+    'Cổng PortFast không được nhận BPDU. BPDU Guard đưa cổng vào err-disable để chặn vòng lặp tiềm ẩn. Gỡ thiết bị rồi shutdown / no shutdown.'],
+  ['stp', 2, 'Trên switch chạy RSTP, bạn thấy cổng Altn BLK và lo đó là lỗi. Đánh giá đúng?',
+    'Gi0/2   Altn BLK   4   128.2   P2p',
+    ['Bình thường: alternate port là đường dự phòng đến root, đang bị chặn có chủ đích', 'Lỗi, phải no shutdown cổng', 'Lỗi, switch sắp mất root', 'Lỗi cáp, thay cáp'],
+    'Alternate port là cổng dự phòng của RSTP: sẵn sàng chuyển Forwarding nhanh khi root port mất. Blocking ở đây là hoạt động đúng.'],
+  ['stp', 3, 'Cổng xuống access bị khoá với log dưới đây. Điều gì đã xảy ra?',
+    '%SPANTREE-2-ROOTGUARD_BLOCK: Root guard blocking port Gi0/3 on VLAN0010.',
+    ['Cổng nhận BPDU tốt hơn (superior) từ phía dưới: root guard giữ nguyên root hiện tại', 'Cổng bị tắt do duplex mismatch', 'BPDU Guard tắt cổng PortFast', 'Trunk allowed list thiếu VLAN 10'],
+    'Root guard không cho thiết bị ở cổng đó trở thành root: nhận superior BPDU thì cổng chuyển root-inconsistent (blocking) cho đến khi BPDU đó biến mất.'],
+
+  // ------------------------------------------------------------------ ip
+  ['ip', 1, 'PC 192.168.1.10/24 có gateway 192.168.2.1. Ping máy cùng mạng được nhưng không ra ngoài. Nguyên nhân?',
+    'IPv4 Address . . . : 192.168.1.10\nSubnet Mask . . . . : 255.255.255.0\nDefault Gateway . . : 192.168.2.1',
+    ['Gateway nằm ngoài subnet của PC, PC không thể ARP được nó', 'Mask phải là /16', 'Cần bật DHCP snooping', 'DNS sai'],
+    'Gateway phải cùng subnet với PC. 192.168.2.1 không thuộc 192.168.1.0/24 nên PC không gửi được gói đến gateway.'],
+  ['ip', 1, 'Log báo trùng IP và hai máy chập chờn mạng. Hiểu thế nào?',
+    '%IP-4-DUPADDR: Duplicate address 10.0.0.5 on Vlan10, sourced by 0050.7966.6801',
+    ['Hai thiết bị đang dùng cùng IP 10.0.0.5, cần đổi một trong hai', 'Router lặp route', 'Cổng switch duplex mismatch', 'DHCP hết hạn lease'],
+    'Cùng IP trên hai MAC làm ARP cache liên tục đổi, nên cả hai máy chập chờn. Tìm máy có MAC trong log và cấp lại IP khác.'],
+  ['ip', 2, 'A (192.168.1.10/24) ping B (192.168.1.200) được một chiều: A gửi tới B nhưng không nhận lại, B ping A thì không được. Nguyên nhân?',
+    'A: 192.168.1.10   255.255.255.0\nB: 192.168.1.200  255.255.255.128',
+    ['Mask hai máy khác nhau: B coi A là ngoài subnet nên trả lời qua gateway', 'Cáp hỏng một chiều', 'STP chặn một hướng', 'ACL cho phép icmp một chiều'],
+    'Với /25, B ở mạng 192.168.1.128/25 nên A (.10) là ngoài subnet. B không trả lời trực tiếp mà gửi về gateway nên luồng hỏng. Mask phải khớp.'],
+  ['ip', 2, 'Ping tới đích 10.9.9.9, bạn nhận kết quả bên dưới từ chính gateway 192.168.1.1. Ý nghĩa?',
+    'Reply from 192.168.1.1: Destination net unreachable.',
+    ['Gateway không có route tới mạng đích và chủ động báo ICMP unreachable', 'Máy đích từ chối kết nối TCP', 'Gói bị ACL chặn âm thầm', 'TTL của gói quá nhỏ'],
+    '"Reply from <router>: Destination net unreachable" là router chủ động báo không có route (host unreachable thì thường là không ARP được đích ở mạng nối trực tiếp). Còn "Request timed out" là gói bị mất mà không ai báo, thường do ACL, firewall hoặc đích im lặng.'],
+  ['ip', 2, 'Traceroute lặp lại hai hop mãi cho đến khi hết TTL. Kết luận?',
+    ' 3  10.0.12.2  4 msec\n 4  10.0.12.1  5 msec\n 5  10.0.12.2  5 msec\n 6  10.0.12.1  6 msec\n 7  10.0.12.2  6 msec',
+    ['Vòng lặp định tuyến giữa 10.0.12.1 và 10.0.12.2 (mỗi bên trỏ về nhau)', 'ACL chặn icmp', 'NAT sai', 'Duplex mismatch'],
+    'Gói bị chuyền qua lại giữa hai router cho đến khi TTL về 0. Thường do hai static route trỏ ngược nhau hoặc summary/default quá rộng.'],
+  ['ip', 2, 'Ping 127.0.0.1 trên một PC thất bại. Điều này cho biết?',
+    'C:\\> ping 127.0.0.1\nPING: transmit failed. General failure.',
+    ['Ngăn xếp TCP/IP hoặc card mạng ảo của máy có vấn đề, chưa phải lỗi dây mạng', 'Switch bị lỗi', 'Gateway sai', 'DNS sai'],
+    'Loopback không đi ra khỏi máy. Nếu nó hỏng thì lỗi nằm ở phần mềm mạng trên máy (driver, TCP/IP stack, firewall cục bộ), không phải đường truyền.'],
+
+  // ------------------------------------------------------------------ dhcp
+  ['dhcp', 1, 'Một PC có IP 169.254.37.8 và không ra mạng, các PC khác bình thường. Điều gì đã xảy ra?',
+    'IPv4 Address . . . : 169.254.37.8\nSubnet Mask . . . . : 255.255.0.0',
+    ['PC không nhận được DHCP Offer nên tự gán địa chỉ APIPA: kiểm tra cáp, VLAN, DHCP server', 'DNS bị lỗi', 'PC bị NAT sai', 'Gateway quá tải'],
+    '169.254.0.0/16 là APIPA do hệ điều hành tự đặt khi DHCP thất bại. Cần xem Discover có tới server không (cổng, VLAN, relay).'],
+  ['dhcp', 2, 'DHCP server nằm ở VLAN 99, PC ở VLAN 10 không nhận được IP dù server hoạt động. Router có interface VLAN 10 như dưới. Thiếu gì?',
+    'interface Vlan10\n ip address 192.168.10.1 255.255.255.0',
+    ['ip helper-address <IP của DHCP server> trên interface VLAN 10', 'ip nat inside trên Vlan10', 'switchport mode trunk', 'ip dhcp snooping limit'],
+    'DHCP Discover là broadcast, không qua router. Relay agent (ip helper-address) chuyển nó thành unicast tới server ở mạng khác.'],
+  ['dhcp', 2, 'Máy mới không nhận được IP, máy cũ vẫn bình thường. Kết quả pool như dưới. Nguyên nhân?',
+    'Pool LAN10 :\n Total addresses  : 254\n Leased addresses : 254',
+    ['Pool hết địa chỉ: mở rộng mạng, giảm lease hoặc dọn binding cũ', 'Gateway sai', 'Trunk thiếu VLAN', 'ACL chặn DHCP'],
+    'Số leased bằng tổng nghĩa là không còn địa chỉ để cấp. Giảm thời gian lease hoặc dùng mạng lớn hơn.'],
+  ['dhcp', 1, 'Ping 8.8.8.8 được nhưng ping www.example.com báo không tìm thấy host. Lỗi nằm ở đâu?',
+    'C:\\> ping www.example.com\nPing request could not find host www.example.com.',
+    ['DNS: máy không phân giải được tên (DNS server sai, không tới được hoặc không cấu hình)', 'Cáp mạng hỏng', 'Gateway sai', 'NAT hết địa chỉ'],
+    'Ping bằng IP thành công nghĩa là lớp 1–3 và NAT ổn. Chỉ tên không phân giải được nên nghi DNS.'],
+  ['dhcp', 2, 'Một số PC nhận gateway 192.168.1.254 và DNS lạ, trong khi router thật là 192.168.1.1. Chuyện gì xảy ra và phòng thế nào?',
+    'Default Gateway . . : 192.168.1.254\nDHCP Server . . . . : 192.168.1.77',
+    ['Có DHCP server giả (rogue) trả lời trước: bật DHCP snooping, chỉ trust cổng của server thật', 'Router đang chạy OSPF', 'ARP cache hết hạn', 'Trunk lệch native VLAN'],
+    'DHCP snooping chỉ cho phép trả lời DHCP từ cổng trusted, chặn rogue server khỏi việc phát gateway hoặc DNS giả.'],
+  ['dhcp', 3, 'Sau khi bật DHCP snooping, không ai nhận được IP dù server sống, server cắm ở cổng uplink. Cần làm gì?',
+    'SW(config)# ip dhcp snooping\nSW(config)# ip dhcp snooping vlan 10',
+    ['Đặt cổng hướng về DHCP server là ip dhcp snooping trust', 'Tắt PortFast', 'Đổi native VLAN', 'Xóa ip helper-address'],
+    'Mặc định mọi cổng là untrusted nên Offer từ server bị bỏ. Cổng nối tới server hợp pháp phải được trust.'],
+
+  // ------------------------------------------------------------------ route
+  ['route', 1, 'Router A có static route đúng tới LAN B, ping từ LAN A tới LAN B vẫn timed out dù gói đã tới tận B (capture thấy request). Thiếu gì?',
+    'RouterB# show ip route\nGateway of last resort is not set\nC 10.2.0.0/16 is directly connected, Gi0/1',
+    ['Router B không có route về LAN A (hoặc default route)', 'Router A thiếu NAT', 'LAN B thiếu VLAN', 'LAN A thiếu STP'],
+    'Gói đi tới nhưng không về được: định tuyến phải đúng cả hai chiều. Thiếu route về mạng nguồn là lỗi một chiều kinh điển.'],
+  ['route', 2, 'Hai router nối trực tiếp cấu hình OSPF nhưng show ip ospf neighbor trống. Cấu hình interface hai bên như dưới. Nguyên nhân?',
+    'R1: Hello 10, Dead 40\nR2: Hello 30, Dead 120',
+    ['Hello và Dead interval không khớp nên không thiết lập adjacency', 'Thiếu route mặc định', 'ACL chặn NAT', 'Native VLAN lệch'],
+    'OSPF yêu cầu Hello, Dead, area, subnet và loại xác thực khớp trên link. Lệch timer là không lên neighbor.'],
+  ['route', 3, 'Neighbor OSPF bị kẹt mãi ở trạng thái EXSTART/EXCHANGE, hello vẫn thông. Nguyên nhân thường gặp?',
+    'Neighbor ID  Pri  State           Dead Time  Address     Interface\n2.2.2.2        1  EXSTART/DR      00:00:33   10.0.12.2   Gi0/0',
+    ['MTU interface hai bên không khớp (gói DBD lớn bị bỏ)', 'Hello timer lệch', 'Sai area', 'Thiếu ip helper-address'],
+    'Hello nhỏ đi qua được nhưng DBD lớn bị drop khi MTU lệch, neighbor treo ở EXSTART/EXCHANGE. Đặt MTU giống nhau.'],
+  ['route', 3, 'Trên segment Ethernet 3 router OSPF, hai router DROTHER hiển thị nhau ở trạng thái 2-WAY. Có phải lỗi không?',
+    'Neighbor ID  Pri  State        Dead Time  Address\n3.3.3.3        1  2WAY/DROTHER 00:00:35   10.0.0.3',
+    ['Không, bình thường: chỉ DR/BDR mới lên FULL với các router khác trên mạng broadcast', 'Có, hello timer lệch', 'Có, MTU lệch', 'Có, thiếu area 0'],
+    'Trên mạng broadcast, DROTHER chỉ FULL với DR/BDR. Với nhau thì dừng ở 2-WAY là đúng thiết kế.'],
+  ['route', 2, 'Cả static route (AD 1) lẫn OSPF (AD 110) cùng có đường tới 10.1.0.0/16. Traffic luôn theo static dù OSPF tốt hơn. Vì sao và muốn static chỉ làm dự phòng thì sao?',
+    'S  10.1.0.0/16 [1/0] via 10.0.0.2\nO  10.1.0.0/16 [110/20] via 10.0.1.2',
+    ['AD thấp hơn thắng: đặt AD static lớn hơn 110 (floating static) để làm dự phòng', 'OSPF luôn thua vì cost cao', 'Cần bật CDP', 'Phải xoá VLAN'],
+    'Router chọn nguồn có administrative distance nhỏ nhất. Floating static dùng AD cao hơn giao thức chính để chỉ xuất hiện khi route chính mất.'],
+  ['route', 2, 'Log cho thấy lỗi dưới đây và OSPF chập chờn. Nguyên nhân?',
+    '%OSPF-4-DUP_RTRID_NBR: OSPF detected duplicate router-id 1.1.1.1 from 10.0.12.2 on interface Gi0/0',
+    ['Hai router OSPF trùng router-id: đặt lại router-id khác rồi clear ip ospf process', 'Hai router trùng IP gateway', 'MTU lệch', 'Lệch Hello timer'],
+    'Router-id phải duy nhất trong domain OSPF. Đặt lại router-id và khởi động lại tiến trình để áp dụng.'],
+
+  // ------------------------------------------------------------------ acl
+  ['acl', 1, 'Sau khi áp ACL chỉ có một dòng chặn Telnet, mọi lưu lượng khác cũng không đi được. Vì sao?',
+    'access-list 100 deny tcp any any eq 23\ninterface Gi0/0\n ip access-group 100 in',
+    ['Cuối mỗi ACL có implicit deny any: cần thêm permit ip any any', 'ACL phải đặt out', 'Wildcard sai', 'ACL chưa được lưu'],
+    'Gói không khớp dòng nào bị chặn bởi implicit deny ở cuối. Muốn cho phần còn lại phải thêm permit rõ ràng.'],
+  ['acl', 1, 'Máy 10.1.1.10 không ra được web dù ACL có dòng permit cho nó. Nguyên nhân?',
+    'access-list 110 deny   ip 10.1.1.0 0.0.0.255 any\naccess-list 110 permit tcp host 10.1.1.10 any eq 80',
+    ['Dòng deny đứng trước và khớp trước: ACL xử lý từ trên xuống và dừng ở dòng khớp đầu tiên', 'Dòng permit sai cú pháp', 'Cần đổi sang ACL chuẩn', 'ACL chỉ hoạt động với UDP'],
+    'Thứ tự dòng quyết định. Dòng cụ thể (host .10) phải đặt trước dòng chung (cả /24).'],
+  ['acl', 1, 'Muốn cho 192.168.1.0/24, một người viết dòng dưới đây. Lỗi là gì?',
+    'access-list 10 permit 192.168.1.0 255.255.255.0',
+    ['Số sau địa chỉ là wildcard chứ không phải mask: phải là 0.0.0.255', 'Thiếu từ khoá established', 'ACL số 10 không được dùng', 'Phải viết permit ip'],
+    'ACL dùng wildcard (đảo của mask). /24 tương ứng 0.0.0.255, không phải 255.255.255.0.'],
+  ['acl', 2, 'ACL chặn mạng 10.1.1.0/24 đã tạo, nhưng counter không tăng và lưu lượng vẫn đi. Việc cần kiểm tra?',
+    'Extended IP access list BLOCK\n    10 deny ip 10.1.1.0 0.0.0.255 any (0 matches)',
+    ['ACL đã áp lên interface đúng chiều chưa (show ip interface | include access list)', 'Bật OSPF', 'Tăng MTU', 'Đổi PortFast'],
+    'Tạo ACL không có tác dụng cho đến khi áp bằng ip access-group đúng interface và đúng chiều in hoặc out. 0 match là dấu hiệu nó chưa thấy lưu lượng.'],
+  ['acl', 2, 'Muốn chặn LAN không ra ngoài, ACL được áp out trên cổng LAN (Gi0/0) nhưng lưu lượng LAN vẫn đi ra. Sai ở đâu?',
+    'interface Gi0/0  ! cổng nối LAN\n ip access-group BLOCK out',
+    ['Hướng sai: gói từ LAN đi VÀO router qua Gi0/0 nên phải áp in', 'Phải áp ở cổng loopback', 'ACL phải là chuẩn', 'Thiếu NAT'],
+    'In/out tính theo router. Gói đi từ LAN vào router là inbound trên cổng LAN; outbound trên cổng đó chỉ lọc gói từ router ra LAN.'],
+  ['acl', 3, 'ACL deny icmp áp out trên Gi0/1 nhưng ping từ chính router ra qua Gi0/1 vẫn đi được. Vì sao?',
+    'interface Gi0/1\n ip access-group NO-ICMP out',
+    ['ACL outbound không lọc gói do chính router tạo ra', 'ACL bị lỗi cú pháp', 'ICMP không phải IP', 'Gi0/1 đang err-disable'],
+    'Gói do router sinh ra không bị ACL outbound kiểm tra. Thử ping từ máy phía sau thiết bị khác, hoặc dùng ACL inbound ở đầu đối diện.'],
+
+  // ------------------------------------------------------------------ nat
+  ['nat', 1, 'LAN không ra Internet, show ip nat translations trống. Kết quả thống kê dưới đây. Sửa gì?',
+    'Inside interfaces:\n  none\nOutside interfaces:\n  GigabitEthernet0/1',
+    ['Gán ip nat inside cho cổng LAN', 'Gán ip nat outside cho cổng LAN', 'Thêm VLAN', 'Tăng lease DHCP'],
+    'NAT cần biết đâu là inside và outside. Không có inside interface nào nên chẳng gói nào được dịch.'],
+  ['nat', 1, 'Từ LAN ping tới router OK nhưng không ra Internet. Bảng định tuyến của router biên như dưới. Nguyên nhân?',
+    'Gateway of last resort is not set\nC 192.168.1.0/24 is directly connected, Gi0/0\nC 203.0.113.0/30 is directly connected, Gi0/1',
+    ['Thiếu default route tới ISP: ip route 0.0.0.0 0.0.0.0 203.0.113.2', 'Thiếu DHCP', 'Thiếu VLAN', 'STP root sai'],
+    'Router chỉ biết mạng nối trực tiếp, không có đường tới đích Internet nên bỏ gói. Default route chỉ ra next hop ở phía ISP.'],
+  ['nat', 2, 'NAT cấu hình như dưới nhưng không dịch gì cho LAN 192.168.20.0/24. Nguyên nhân?',
+    'access-list 1 permit 192.168.10.0 0.0.0.255\nip nat inside source list 1 interface Gi0/1 overload',
+    ['ACL NAT chỉ cho 192.168.10.0/24, LAN thật là 192.168.20.0/24 nên không khớp', 'Thiếu overload', 'Gi0/1 chưa up', 'Phải dùng ACL mở rộng'],
+    'NAT chỉ dịch gói khớp ACL. Sai subnet trong ACL nghĩa là LAN thật không bao giờ được dịch.'],
+  ['nat', 2, 'Chỉ một máy trong LAN ra Internet được tại một thời điểm; máy thứ hai vào thì máy đầu mất kết nối. Cấu hình bên dưới. Thiếu gì?',
+    'ip nat pool PUB 203.0.113.10 203.0.113.10 netmask 255.255.255.0\nip nat inside source list 1 pool PUB',
+    ['Từ khoá overload (PAT): cho nhiều máy chia sẻ một IP công cộng bằng cổng', 'Thêm default route', 'Bật DHCP', 'Đổi ACL sang extended'],
+    'Không overload thì NAT động là 1-1, pool một IP chỉ phục vụ một máy. PAT ghép nhiều phiên vào một IP bằng port.'],
+  ['nat', 2, 'Static NAT cho web server 10.0.0.10 → 203.0.113.10. Người ngoài không vào được dù cấu hình dòng static. Cần kiểm tra điều gì?',
+    'ip nat inside source static 10.0.0.10 203.0.113.10\nShow ip nat translations: --- 203.0.113.10 10.0.0.10',
+    ['Cổng hướng ISP có ip nat outside, ACL ngoài không chặn, và ISP có route về 203.0.113.10', 'Phải bật STP portfast', 'Phải đổi VLAN web', 'Tăng TTL'],
+    'Static NAT chỉ là ánh xạ. Gói còn phải vào đúng interface đã đánh dấu outside, không bị ACL chặn, và đường về được định tuyến.'],
+  ['nat', 2, 'Capture ở ISP thấy gói từ LAN có nguồn 192.168.1.x và không bao giờ có trả lời. Vì sao?',
+    'Source: 192.168.1.20  Destination: 93.184.216.34',
+    ['IP private (RFC 1918) không route được trên Internet, gói chưa được NAT ở router biên', 'DNS lỗi', 'TTL quá cao', 'Mask sai'],
+    'Địa chỉ private không được định tuyến ngoài Internet. Router biên phải dịch sang IP công cộng thì mới có đường trả về.'],
+];
+
+export const BANK = [...BASE, ...BANK2, ...BANK3];
+
+// ------------------------------------------------------------------ tiện ích
+const LEVELS = { 1: 'Dễ', 2: 'Vừa', 3: 'Khó' };
+export const LEVEL_LABEL = LEVELS;
+
+/** RNG tất định (mulberry32), giống lab/subnet.js. */
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(a, r) {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+  return b;
+}
+
+/** Biến một dòng BANK thành câu hỏi có lựa chọn đã trộn; correct = chỉ số đáp án đúng. */
+export function toQuestion(row, r = Math.random) {
+  const [cat, level, text, ev, opts, why] = row;
+  const order = shuffle([0, 1, 2, 3], r);
+  return { cat, level, text, ev, options: order.map((i) => opts[i]), correct: order.indexOf(0), why };
+}
+
+/**
+ * Chọn một câu theo nhóm ('mix' = tất cả) và mức (0 = mọi mức). Câu thuộc `seen` (tập chỉ số BANK) bị bỏ khi còn
+ * câu khác; hết câu thì xoá `seen` để vòng mới. Trả về { q, idx } hoặc null nếu bộ lọc rỗng.
+ */
+export function pick(cat = 'mix', level = 0, r = Math.random, seen = new Set()) {
+  const pool = BANK.map((row, idx) => ({ row, idx })).filter(({ row }) => (cat === 'mix' || row[0] === cat) && (!level || row[1] === level));
+  if (!pool.length) return null;
+  let fresh = pool.filter(({ idx }) => !seen.has(idx));
+  if (!fresh.length) { for (const { idx } of pool) seen.delete(idx); fresh = pool; }
+  const { row, idx } = fresh[Math.floor(r() * fresh.length)];
+  seen.add(idx);
+  return { q: toQuestion(row, r), idx };
+}
+
+/**
+ * Bộ đề n câu không trùng, theo nhóm/mức. Nhóm 'mix' chia đều giữa các nhóm (xoay vòng) để bài thi không lệch chủ đề.
+ * Ít câu hơn n thì trả hết số có. Mỗi phần tử: câu hỏi đã trộn lựa chọn (toQuestion).
+ */
+export function makeSet(cat = 'mix', level = 0, n = 20, r = Math.random) {
+  const rows = BANK.filter((row) => (cat === 'mix' || row[0] === cat) && (!level || row[1] === level));
+  const by = {};
+  for (const row of rows) (by[row[0]] ||= []).push(row);
+  const groups = Object.values(by).map((g) => shuffle(g, r));
+  const out = [];
+  for (let i = 0; out.length < n && groups.some((g) => g.length > i); i++) {
+    for (const g of shuffle(groups, r)) if (g[i] && out.length < n) out.push(g[i]);
+  }
+  return shuffle(out, r).map((row) => toQuestion(row, r));
+}
+
+/** Cộng thêm một lượt vào thống kê { nhóm: { n, ok } } (không sửa object cũ). */
+export function addStat(stats, cat, ok) {
+  const x = stats?.[cat] || { n: 0, ok: 0 };
+  return { ...stats, [cat]: { n: x.n + 1, ok: x.ok + (ok ? 1 : 0) } };
+}
+export function statRows(stats) {
+  return Object.entries(CATS).map(([cat, label]) => {
+    const x = stats?.[cat] || { n: 0, ok: 0 };
+    return { cat, label, n: x.n, rate: x.n ? x.ok / x.n : null };
+  });
+}

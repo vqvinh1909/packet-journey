@@ -14,6 +14,10 @@ export const ETHERTYPE = {
   IPv6: 0x86dd,
   MPLS: 0x8847,
   EAPOL: 0x888e,
+  SlowProtocols: 0x8809,
+  LLDP: 0x88cc,
+  PPPoEDiscovery: 0x8863,
+  PPPoESession: 0x8864,
 };
 
 function etherTypeName(v) {

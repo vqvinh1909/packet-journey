@@ -5,8 +5,8 @@
 import { BitWriter } from '../packet/bytes.js';
 import { parseIp, parseMac } from '../packet/addr.js';
 
-export const BGP_TYPE = { OPEN: 1, UPDATE: 2, NOTIFICATION: 3, KEEPALIVE: 4 };
-function typeName(t) { return { 1: 'OPEN', 2: 'UPDATE', 3: 'NOTIFICATION', 4: 'KEEPALIVE' }[t] || '?'; }
+export const BGP_TYPE = { OPEN: 1, UPDATE: 2, NOTIFICATION: 3, KEEPALIVE: 4, ROUTE_REFRESH: 5 };
+function typeName(t) { return { 1: 'OPEN', 2: 'UPDATE', 3: 'NOTIFICATION', 4: 'KEEPALIVE', 5: 'ROUTE-REFRESH' }[t] || '?'; }
 
 export default {
   id: 'bgp',
@@ -23,6 +23,7 @@ export default {
    *  UPDATE EVPN: { type:2, evpn:{ rd, mac, ip, vni, nextHop, rt:[as,num] } } — route type 2, RFC 7432 + 8365
    *  UPDATE VPNv4: { type:2, vpnv4:{ rd:[as,num], prefix, len, label, nextHop, rt:[as,num] } } — RFC 4364
    *  KEEPALIVE: { type:4 }
+   *  ROUTE-REFRESH: { type:5 } — xin gửi lại toàn bộ route IPv4 unicast, RFC 2918
    */
   build(fields) {
     const w = new BitWriter();
@@ -38,6 +39,8 @@ export default {
         { meta: { name: 'bgp.id', nameVi: 'BGP Identifier', descriptionVi: 'Router ID (dạng IP), định danh router BGP.', display: fields.bgpId }, bytes: parseIp(fields.bgpId) },
         { meta: { name: 'bgp.optlen', nameVi: 'Opt Param Len', descriptionVi: 'Độ dài tham số tuỳ chọn (0 nếu không có).', display: '0' }, bytes: [0] },
       ];
+    } else if (type === BGP_TYPE.ROUTE_REFRESH) {
+      body = [{ meta: { name: 'bgp.afisafi', nameVi: 'AFI / SAFI', descriptionVi: 'Họ địa chỉ xin gửi lại: AFI 1 = IPv4, SAFI 1 = unicast.', display: 'IPv4 unicast' }, bytes: [0, 1, 0, 1] }];
     } else if (type === BGP_TYPE.UPDATE && fields.evpn) {
       const e = fields.evpn, u16 = (n) => [(n >> 8) & 0xff, n & 0xff], u32 = (n) => [...u16(n >>> 16), ...u16(n & 0xffff)];
       const route = [0, 1, ...parseIp(e.rd), 0, 1, ...new Array(10).fill(0), 0, 0, 0, 0, 48, ...parseMac(e.mac), 32, ...parseIp(e.ip), (e.vni >> 16) & 0xff, (e.vni >> 8) & 0xff, e.vni & 0xff];

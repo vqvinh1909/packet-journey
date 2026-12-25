@@ -28,7 +28,7 @@ export function build() {
     devices: [
       { id: 'pc', type: 'host', name: 'PC nạn nhân', x: 160, y: 120, color: '#2c5f8a', lines: [PC.ip, 'ARP cache đã bị đầu độc'] },
       { id: 'sw', type: 'switch', name: 'SW1', x: 500, y: 120, lines: ['VLAN 10'] },
-      { id: 'res', type: 'host', name: 'DNS Resolver', x: 840, y: 120, color: '#2e7d5b', lines: [RES.ip] },
+      { id: 'res', type: 'host', icon: 'server', name: 'DNS Resolver', x: 840, y: 120, color: '#2e7d5b', lines: [RES.ip] },
       { id: 'att', type: 'host', name: 'Kẻ tấn công', x: 500, y: 310, color: '#a0433a', lines: [ATT.ip, 'web giả mạo'] },
     ],
     links: [{ id: 'l1', a: 'pc', b: 'sw' }, { id: 'l2', a: 'sw', b: 'res' }, { id: 'l3', a: 'sw', b: 'att' }],

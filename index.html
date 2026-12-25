@@ -3,49 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#2c5f8a" />
-  <title>Packet Journey — Hành trình gói tin</title>
+  <meta name="theme-color" content="#2563a8" />
+  <title>NetJourney — Học mạng bằng mô phỏng và lab</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
+  <script>
+    // Đặt màu nền, màu nhấn, cỡ chữ trước khi vẽ để trang không nháy (ui/look.js ghi các khoá này)
+    for (const k of ['theme', 'accent', 'size', 'grid']) try { const v = JSON.parse(localStorage.getItem('pj_' + k)); if (v) document.documentElement.dataset[k] = v; } catch (e) { /* giữ mặc định */ }
+  </script>
   <link rel="stylesheet" href="styles/theme.css" />
   <link rel="stylesheet" href="styles/app.css" />
 </head>
 <body>
   <header class="app-header">
-    <h1 id="app-title">Packet Journey</h1>
-    <span class="sub" id="app-sub"></span>
-    <select id="sel-scenario" aria-label="scenario"></select>
-    <button id="btn-roadmap" title="Học theo đề cương CCNA 200-301 v2.0: việc đã xong và việc nên làm tiếp">🧭 Lộ trình</button>
-    <button id="btn-lab" class="btn-lab" title="Lab thực hành dòng lệnh Cisco IOS theo giáo trình (152 lab, ticket sự cố, lab chuyên đề, lab firewall ASA/ZBF/FortiGate/Palo Alto/Sophos/Check Point/pfSense, bảo mật L2, lab tổng hợp, thi thử + chế độ tự dựng mạng)">🧪 Lab CLI</button>
-    <button id="btn-subnet" title="Luyện subnet vô hạn: network/broadcast, mask↔prefix↔wildcard, VLSM, summary… có giải từng bước và thống kê">🧮 Luyện subnet</button>
-    <button id="btn-cheat" title="Cheat sheet tự sinh: các lệnh bạn đã gõ thành công, gom theo chủ đề, in được">📋 Cheat sheet</button>
-    <button id="btn-exam" title="Thi thử CCNA 200-301: đề tự soạn ~100 câu + lab mô phỏng, 120 phút, chấm thang 1000, điểm theo 5 mảng của v2.0">🎓 Thi thử CCNA</button>
-    <button id="btn-weak" title="Điểm yếu của tôi: điểm theo chủ đề, lệnh hay gõ sai, lab nên làm tiếp">📊 Điểm yếu</button>
-    <button id="btn-guess" title="Đoán bước tiếp theo">🤔 Đoán bước</button>
-    <button id="btn-quiz" title="Quiz cuối bài">🎯 Quiz</button>
-    <button id="btn-builder" title="Tự tạo kịch bản">🛠️ Tự tạo</button>
-    <button id="btn-canvas" title="Vẽ mạng kéo-thả">✏️ Vẽ mạng</button>
-    <button id="btn-glossary" title="Từ điển & tra nhanh">📘 Từ điển</button>
-    <button id="btn-progress" title="Tiến độ học">💾 Tiến độ</button>
-    <button id="btn-pcap">Xuất .pcap</button>
-    <button id="btn-lang">EN</button>
-    <button id="btn-theme" title="theme">🌙</button>
+    <div class="brand"><img src="icon.svg" alt="" /><div><h1 id="app-title">NetJourney</h1><span class="sub" id="app-sub"></span></div></div>
+    <button id="btn-menu" aria-label="Menu" aria-expanded="false" aria-controls="app-nav">☰</button>
+    <nav id="app-nav">
+      <button id="btn-home" title="Trang chủ: học tiếp, tiến độ, việc cần ôn">🏠 Trang chủ</button>
+      <button id="btn-search" title="Tìm kịch bản, lab, lệnh, thuật ngữ, chủ đề (Ctrl+K)">🔎 Tìm (Ctrl+K)</button>
+      <p class="nav-h" data-en="Packet simulation">Mô phỏng gói tin</p>
+      <button id="btn-library" title="Kho kịch bản: chọn theo nhóm, độ khó, tình trạng học"></button>
+      <button id="btn-guess" title="Đoán bước tiếp theo">🤔 Đoán bước</button>
+      <button id="btn-quiz" title="Quiz cuối bài">🎯 Quiz</button>
+      <button id="btn-builder" title="Tự tạo kịch bản">🛠️ Tự tạo</button>
+      <button id="btn-pcap">Xuất .pcap</button>
+      <button id="btn-openpcap" title="Mở file .pcap, .pcapng của bạn: xem từng gói, lọc, tự chỉ ra điểm đáng chú ý">📂 Mở .pcap</button>
+      <p class="nav-h" data-en="Learn">Kiến thức</p>
+      <button id="btn-roadmap" title="Học theo đề cương CCNA 200-301 v2.0: việc đã xong và việc nên làm tiếp">🧭 Lộ trình</button>
+      <button id="btn-basics" title="Bài cho người mới: Mbps và MB/s, các loại địa chỉ, đọc bảng MAC, ARP, route, sơ đồ; bài thiết kế VLAN và IP có chấm">🌱 Nền tảng</button>
+      <button id="btn-osi" title="Mô hình OSI 7 tầng và TCP/IP 4 tầng dạng 3D, bấm từng tầng để đọc chi tiết">🧊 Mô hình OSI</button>
+      <button id="btn-glossary" title="Từ điển & tra nhanh">📘 Từ điển</button>
+      <button id="btn-cards" title="Thẻ nhớ: thuật ngữ, số cổng, lệnh Cisco, viết tắt, ôn cách quãng">🃏 Thẻ nhớ</button>
+      <button id="btn-cheat" title="Cheat sheet tự sinh: các lệnh bạn đã gõ thành công, gom theo chủ đề, in được">📋 Cheat sheet</button>
+      <p class="nav-h" data-en="Practice">Thực hành</p>
+      <button id="btn-lab" title="Lab thực hành dòng lệnh Cisco IOS theo giáo trình (152 lab, ticket sự cố, lab chuyên đề, lab firewall ASA/ZBF/FortiGate/Palo Alto/Sophos/Check Point/pfSense, bảo mật L2, lab tổng hợp, thi thử + chế độ tự dựng mạng)">🧪 Lab CLI</button>
+      <button id="btn-canvas" title="Vẽ mạng kéo-thả">✏️ Vẽ mạng</button>
+      <button id="btn-subnet" title="Luyện subnet vô hạn: network/broadcast, mask↔prefix↔wildcard, VLSM, summary… có giải từng bước và thống kê">🧮 Luyện subnet</button>
+      <button id="btn-cases" title="Nhận ticket, tự chọn lệnh lấy bằng chứng, kết luận nguyên nhân, có mẫu báo cáo">🕵️ Điều tra sự cố</button>
+      <button id="btn-trouble" title="Quiz xử lý sự cố: triệu chứng + kết quả show/ping/log, chọn nguyên nhân hoặc cách sửa (L1, VLAN, STP, IP, DHCP, OSPF, ACL, NAT)">🔧 Quiz sự cố</button>
+      <p class="nav-h" data-en="Test and progress">Kiểm tra và tiến độ</p>
+      <button id="btn-exam" title="Thi thử CCNA 200-301: đề tự soạn ~100 câu + lab mô phỏng, 120 phút, chấm thang 1000, điểm theo 5 mảng của v2.0">🎓 Thi thử CCNA</button>
+      <button id="btn-wrong" title="Sổ câu sai: làm lại các câu quiz đã trả lời sai">📕 Sổ câu sai</button>
+      <button id="btn-weak" title="Điểm yếu của tôi: điểm theo chủ đề, lệnh hay gõ sai, lab nên làm tiếp">📊 Điểm yếu</button>
+      <button id="btn-progress" title="Tiến độ học">💾 Tiến độ</button>
+      <div class="nav-foot">
+      <button id="btn-lang">EN</button>
+      <button id="btn-theme" title="theme">🌙</button>
+        <button id="btn-look" title="Giao diện: màu nhấn, cỡ chữ, nền sơ đồ">🎨</button>
+      </div>
+    </nav>
   </header>
 
-  <div class="layout">
-    <div class="cols3">
-      <section class="panel col-left">
-        <div class="panel-h" id="h-layer">Ngăn xếp tầng</div>
-        <div class="panel-b" id="layer-stack"></div>
-      </section>
-
+  <main class="layout">
+    <div class="page-h"><h2 id="scenario-title"></h2><p class="scenario-desc" id="scenario-desc"></p></div>
+    <div class="cols-top">
       <section class="panel col-mid">
         <div class="panel-h" id="h-topology">Topology</div>
-        <svg id="topology-svg" viewBox="0 0 1000 300" role="img" aria-label="topology"></svg>
+        <div class="topo-wrap"><svg id="topology-svg" viewBox="0 0 1000 300" role="img" aria-label="topology"></svg></div>
         <div class="panel-b">
           <div class="dev-tables" id="dev-tables"></div>
-          <p class="scenario-desc" id="scenario-desc"></p>
         </div>
       </section>
 
@@ -53,14 +70,21 @@
         <div class="panel-h" id="h-timeline">Timeline</div>
         <div class="panel-b" id="controls"></div>
       </section>
+
+      <section class="panel col-left">
+        <div class="panel-h" id="h-layer">Ngăn xếp tầng</div>
+        <div class="panel-b" id="layer-stack"></div>
+      </section>
     </div>
+
+    <section class="sc-end" id="sc-end" aria-label="Làm gì tiếp" hidden></section>
 
     <section class="panel">
       <div class="panel-h" id="h-detail">Chi tiết gói tin</div>
       <div class="tabs" id="tabs"></div>
       <div class="tab-body" id="tab-body"></div>
     </section>
-  </div>
+  </main>
 
   <script>
     // Tự phục hồi: nếu app KHÔNG khởi động được (thường do service worker/cache giữ file cũ hoặc

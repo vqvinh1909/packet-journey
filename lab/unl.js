@@ -197,7 +197,7 @@ export function applyUnlConfigs(net, cli, configText) {
  * Mạng workspace → XML .unl. cfgOf(id) → mảng dòng cấu hình hoặc null (dùng IO.deviceConfig).
  * Đám mây Internet xuất thành network pnet0 (kết nối mạng thật của máy EVE-NG).
  */
-export function sandboxToUnl(net, cfgOf = () => null, name = 'Packet Journey lab', id = '') {
+export function sandboxToUnl(net, cfgOf = () => null, name = 'NetJourney lab', id = '') {
   const ds = Object.values(net.devices);
   const nodeId = {}, ifId = {};
   const nodes = [];

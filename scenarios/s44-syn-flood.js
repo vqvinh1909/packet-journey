@@ -27,7 +27,7 @@ export function build() {
       { id: 'att', type: 'host', name: 'Kẻ tấn công', x: 150, y: 100, color: '#a0433a', lines: ['giả IP nguồn', SPOOF] },
       { id: 'cli', type: 'host', name: 'Khách thật', x: 150, y: 290, color: '#2c5f8a', lines: [CLI.ip] },
       { id: 'net', type: 'cloud', name: 'Internet', x: 500, y: 190 },
-      { id: 'srv', type: 'host', name: 'Web Server', x: 850, y: 190, color: '#2e7d5b', lines: [SRV.ip, 'cổng 443'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'Web Server', x: 850, y: 190, color: '#2e7d5b', lines: [SRV.ip, 'cổng 443'] },
     ],
     links: [{ id: 'la', a: 'att', b: 'net' }, { id: 'lc', a: 'cli', b: 'net' }, { id: 'ls', a: 'net', b: 'srv' }],
   };

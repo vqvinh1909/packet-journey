@@ -35,9 +35,9 @@ export function build() {
       { id: 'e1', type: 'switch', name: 'Edge1', x: 320, y: 220, lines: ['172.16.0.1'] },
       { id: 'cp', type: 'router', name: 'CP + Border', x: 550, y: 220, lines: ['172.16.0.100'] },
       { id: 'e2', type: 'switch', name: 'Edge2', x: 780, y: 220, lines: ['172.16.0.2'] },
-      { id: 'hb', type: 'host', name: 'Server', x: 1010, y: 220, color: '#2c5f8a', lines: ['10.10.10.22', 'SGT 20'] },
-      { id: 'ise', type: 'host', name: 'ISE', x: 320, y: 60, color: '#6b4fa0', lines: ['xác thực, cấp SGT'] },
-      { id: 'cc', type: 'host', name: 'Catalyst Center', x: 780, y: 60, color: '#6b4fa0', lines: ['thiết kế, chính sách'] },
+      { id: 'hb', type: 'host', icon: 'server', name: 'Server', x: 1010, y: 220, color: '#2c5f8a', lines: ['10.10.10.22', 'SGT 20'] },
+      { id: 'ise', type: 'host', icon: 'server', name: 'ISE', x: 320, y: 60, color: '#6b4fa0', lines: ['xác thực, cấp SGT'] },
+      { id: 'cc', type: 'host', icon: 'server', name: 'Catalyst Center', x: 780, y: 60, color: '#6b4fa0', lines: ['thiết kế, chính sách'] },
     ],
     links: [
       { id: 'l1', a: 'ha', b: 'e1' },

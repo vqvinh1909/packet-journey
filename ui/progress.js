@@ -8,7 +8,7 @@ import { getDone, load, exportAll, importAll } from './store.js';
 export function openProgress() {
   document.querySelector('.modal-backdrop')?.remove();
   const back = document.createElement('div');
-  back.className = 'modal-backdrop';
+  back.className = 'modal-backdrop'; back.dataset.nav = 'btn-progress';
   const modal = document.createElement('div');
   modal.className = 'modal';
   back.appendChild(modal);
@@ -29,7 +29,7 @@ export function openProgress() {
       if (isDone) nDone += 1;
       const quiz = quizFor(id);
       const best = load(`quiz_${id}`, null);
-      const quizTxt = quiz ? `quiz ${best ?? 0}/${QUIZ_LEN}` : '—';
+      const quizTxt = quiz ? (best == null ? 'chưa làm quiz' : `quiz ${Math.round((best / QUIZ_LEN) * 100)}%`) : '—';
       return `<div class="pg-row"><span class="pg-chk">${isDone ? '✓' : '○'}</span>` +
         `<span class="pg-name">${esc(s.meta.titleVi)}</span><span class="pg-quiz">${quizTxt}</span></div>`;
     }).join('');
@@ -51,7 +51,7 @@ export function openProgress() {
     const blob = new Blob([JSON.stringify(exportAll(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'packet-journey-tiendo.json';
+    a.href = url; a.download = 'netjourney-tiendo.json';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };

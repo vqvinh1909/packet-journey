@@ -27,6 +27,7 @@ export class Sim {
     this.topology = topology;
     this.events = [];
     this.pcap = []; // [{ bytes, label }]
+    this.linktype = 1; // 1 = Ethernet; kịch bản Wi-Fi đặt 105 = khung 802.11 thô
   }
 
   /** Dựng gói từ ngăn xếp layer -> { layers, bytes, tree }. */
@@ -48,7 +49,7 @@ export class Sim {
   }
 
   result() {
-    return { topology: this.topology, events: this.events, pcap: this.pcap };
+    return { topology: this.topology, events: this.events, pcap: this.pcap, linktype: this.linktype };
   }
 }
 

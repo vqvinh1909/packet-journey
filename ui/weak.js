@@ -4,15 +4,15 @@
 import { esc } from './topo.js';
 import * as W from '../lab/weak.js';
 import { LABS, getLab, solutionOf } from '../lab/labs.js';
-import { load, save } from './store.js';
+import { load, save, touchDay } from './store.js';
 
 const WEAK_BELOW = 50;
 
 export const getWeak = () => load('weak', null) || W.emptyWeak();
 /** Ghi 1 lệnh gõ trong Lab CLI (xem W.recordCmd). */
-export function trackCmd(e) { save('weak', W.recordCmd(getWeak(), e)); }
+export function trackCmd(e) { touchDay(); save('weak', W.recordCmd(getWeak(), e)); }
 /** Ghi sự kiện lab: hint / sol / fail / quiz / done / time (xem W.recordLab). */
-export function trackLab(type, lab, x) { save('weak', W.recordLab(getWeak(), type, lab, x)); }
+export function trackLab(type, lab, x) { touchDay(); save('weak', W.recordLab(getWeak(), type, lab, x)); }
 
 /** Tính toàn bộ số liệu cho trang (dùng lại được ở chỗ khác). */
 export function weakReport() {
@@ -51,7 +51,7 @@ function chartSvg(scores) {
 export function openWeak(o = {}) {
   document.querySelector('.modal-backdrop')?.remove();
   const back = document.createElement('div');
-  back.className = 'modal-backdrop';
+  back.className = 'modal-backdrop'; back.dataset.nav = 'btn-weak';
   const modal = document.createElement('div');
   modal.className = 'modal wk-modal';
   back.appendChild(modal);

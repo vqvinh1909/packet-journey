@@ -17,7 +17,7 @@ const MODE = { full: ['đầy đủ', 'full'], quick: ['rút gọn', 'short'], s
 export function openExam() {
   document.querySelector('.modal-backdrop')?.remove();
   const back = document.createElement('div');
-  back.className = 'modal-backdrop';
+  back.className = 'modal-backdrop'; back.dataset.nav = 'btn-exam';
   const modal = document.createElement('div');
   modal.className = 'modal ex-modal';
   back.appendChild(modal);
@@ -192,7 +192,7 @@ export function openExam() {
     const g = E.gradeExam(exam, answers);
     const secs = Math.min(exam.minutes * 60, Math.round((Date.now() - cur.t0) / 1000));
     const weak = g.domains.filter((d) => d.pct != null).sort((a, b) => a.pct - b.pct)[0];
-    save('ccna-exam-hist', [{ at: Date.now(), mode: cur.mode, score: g.score, pass: g.pass, secs, weakId: weak && weak.pct < 1 ? weak.id : null }, ...load('ccna-exam-hist', [])].slice(0, 50));
+    save('ccna-exam-hist', [{ at: Date.now(), mode: cur.mode, score: g.score, pass: g.pass, secs, weakId: weak && weak.pct < 1 ? weak.id : null, doms: Object.fromEntries(g.domains.map((d) => [d.id, d.pct])) }, ...load('ccna-exam-hist', [])].slice(0, 50));
     save('ccna-exam-cur-v2', null);
     last = { g, answers, st: cur, secs };
     cur = null;

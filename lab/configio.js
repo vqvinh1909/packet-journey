@@ -40,7 +40,7 @@ export function deviceConfig(net, cli, id) {
 
 /** Toàn bộ cấu hình của mạng thành 1 file .txt. Trả { text, skipped: [tên thiết bị không xuất được] }. */
 export function exportConfigs(net, cli) {
-  const parts = [`! Packet Journey — cấu hình ${Object.keys(net.devices).length} thiết bị`, '! Nạp lại: workspace → 📁 Lưu / Nạp… → ⬆ Nạp cấu hình (dán hoặc chọn file này)', ''];
+  const parts = [`! NetJourney — cấu hình ${Object.keys(net.devices).length} thiết bị`, '! Nạp lại: workspace → 📁 Lưu / Nạp… → ⬆ Nạp cấu hình (dán hoặc chọn file này)', ''];
   const skipped = [];
   for (const [id, d] of Object.entries(net.devices)) {
     const L = deviceConfig(net, cli, id);

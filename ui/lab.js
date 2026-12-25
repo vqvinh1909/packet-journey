@@ -40,12 +40,13 @@ export function openLab(onRun, o = {}) {
   let s = null;
 
   const back = document.createElement('div');
-  back.className = 'modal-backdrop lab-back';
+  back.className = 'modal-backdrop lab-back'; back.dataset.nav = 'btn-lab';
   const modal = document.createElement('div');
   modal.className = 'modal lab-modal';
   back.appendChild(modal);
   modal.innerHTML =
-    `<div class="modal-h"><span>🧪 Lab thực hành CLI — Cisco IOS <span class="lab-count" id="lab-count"></span></span><span class="lab-hbtns"><button class="lab-sbx-btn" id="lab-topo-full" title="Cho sơ đồ chiếm cả màn hình, bấm lại để quay về làm lab">⛶ Phóng to sơ đồ</button><button class="lab-sbx-btn" id="lab-draw-open" title="Chỉnh topology hiện tại trong trình vẽ sơ đồ">✏️ Mở trong trình vẽ</button><button class="lab-sbx-btn" id="lab-brk-open" title="Lab xử lý sự cố vô hạn: gài lỗi ngẫu nhiên vào mạng đang chạy tốt">🎲 Phá mạng ngẫu nhiên</button><button class="lab-sbx-btn" id="lab-sbx-open" title="Tự thêm thiết bị, nối dây, cấu hình tự do">🧱 Tự dựng mạng riêng</button><button class="modal-x" title="Đóng (lab vẫn được giữ nguyên)">✕</button></span></div>` +
+    `<div class="modal-h"><span>🧪 Lab thực hành CLI — Cisco IOS <span class="lab-count" id="lab-count"></span></span><span class="lab-hbtns"><button class="lab-sbx-btn" id="lab-list-tog" title="Ẩn hoặc hiện danh sách lab để terminal rộng hơn">☰ Danh sách</button><button class="lab-sbx-btn" id="lab-topo-full" title="Cho sơ đồ chiếm cả màn hình, bấm lại để quay về làm lab">⛶ Phóng to sơ đồ</button><button class="lab-sbx-btn" id="lab-draw-open" title="Chỉnh topology hiện tại trong trình vẽ sơ đồ">✏️ Mở trong trình vẽ</button><button class="lab-sbx-btn" id="lab-brk-open" title="Lab xử lý sự cố vô hạn: gài lỗi ngẫu nhiên vào mạng đang chạy tốt">🎲 Phá mạng ngẫu nhiên</button><button class="lab-sbx-btn" id="lab-sbx-open" title="Tự thêm thiết bị, nối dây, cấu hình tự do">🧱 Tự dựng mạng riêng</button><button class="modal-x" title="Đóng (lab vẫn được giữ nguyên)">✕</button></span></div>` +
+    `<nav class="lab-panes" aria-label="Phần của lab"><button data-pane="de">📄 Đề và sơ đồ</button><button data-pane="cli">⌨️ Terminal</button><button data-pane="nv">✅ Nhiệm vụ <span id="lab-pane-n"></span></button></nav>` +
     `<div class="lab-body">` +
     `<aside class="lab-list" id="lab-list"><div class="lab-find"><input type="search" id="lab-q" placeholder="🔎 Tìm lab: ospf, nat, vlan, X0…" aria-label="Tìm lab">` +
     `<div class="lab-filt" id="lab-filt"><button data-f="all">Tất cả</button><button data-f="todo">Chưa xong</button><button data-f="done">Đã xong</button><button data-f="star" title="Lab đã đánh dấu ⭐ cần làm lại">⭐</button></div></div><div id="lab-items"></div></aside>` +
@@ -55,6 +56,7 @@ export function openLab(onRun, o = {}) {
     `<div class="lab-tools" id="lab-tools"></div>` +
     `<div class="lab-wire" id="lab-wire" hidden></div>` +
     `<svg class="lab-topo" id="lab-topo" viewBox="0 0 1000 440" role="img" aria-label="topology"></svg>` +
+    `<div class="lab-split" id="lab-split" role="separator" aria-orientation="horizontal" aria-label="Kéo để đổi chiều cao sơ đồ và terminal" tabindex="0" title="Kéo lên để terminal rộng hơn, bấm đúp để về mặc định"></div>` +
     `<div class="lab-tabs" id="lab-tabs"></div>` +
     `<div class="lab-clock" id="lab-clock"></div>` +
     `<div class="lab-gui" id="lab-gui" hidden></div>` +
@@ -75,7 +77,25 @@ export function openLab(onRun, o = {}) {
   // Tự dựng mạng: workspace toàn màn hình đè lên modal lab; "▶ Xem gói tin" trong đó đóng cả hai
   const openWs = () => openWorkspace({ onRun: (sim, label) => { flushTime(); back.remove(); onRun(sim, label); } });
   $('lab-sbx-open').onclick = openWs;
-  $('lab-topo-full').onclick = (e) => { e.currentTarget.textContent = modal.classList.toggle('topo-full') ? '⛶ Thu nhỏ sơ đồ' : '⛶ Phóng to sơ đồ'; };
+  // điện thoại: mỗi lúc một phần (đề, terminal, nhiệm vụ); màn rộng thì CSS hiện cả ba
+  const showPane = (p) => { modal.dataset.pane = p; modal.querySelectorAll('[data-pane]').forEach((b) => b.setAttribute('aria-current', b.dataset.pane === p)); };
+  modal.querySelector('.lab-panes').onclick = (e) => { const b = e.target.closest('button'); if (b) showPane(b.dataset.pane); };
+  showPane('de');
+  const showList = (on) => { modal.classList.toggle('no-list', !on); $('lab-list-tog').setAttribute('aria-pressed', on); };
+  showList(load('lab-list', true));
+  $('lab-list-tog').onclick = () => { const on = modal.classList.contains('no-list'); save('lab-list', on); showList(on); };
+  // thanh kéo giữa sơ đồ và terminal: nhớ chiều cao, bấm đúp để về mặc định
+  const setTopoH = (h) => { if (h) h = Math.round(Math.min(Math.max(h, 90), innerHeight * 0.7)); modal.style.setProperty('--topo-h', h ? h + 'px' : ''); save('lab-topo-h', h); };
+  if (load('lab-topo-h', 0)) setTopoH(load('lab-topo-h', 0));
+  $('lab-split').onpointerdown = (e) => {
+    const y0 = e.clientY, h0 = $('lab-topo').getBoundingClientRect().height;
+    e.target.setPointerCapture(e.pointerId);
+    e.target.onpointermove = (m) => setTopoH(h0 + m.clientY - y0);
+    e.target.onpointerup = e.target.onpointercancel = () => { e.target.onpointermove = null; };
+  };
+  $('lab-split').ondblclick = () => setTopoH(0);
+  $('lab-split').onkeydown = (e) => { const d = { ArrowUp: -24, ArrowDown: 24 }[e.key]; if (d) { e.preventDefault(); setTopoH($('lab-topo').getBoundingClientRect().height + d); } };
+  $('lab-topo-full').onclick = (e) => { showPane('de'); e.currentTarget.textContent = modal.classList.toggle('topo-full') ? '⛶ Thu nhỏ sơ đồ' : '⛶ Phóng to sơ đồ'; };
   $('lab-draw-open').onclick = () => openDiagram(diagramFromSandbox(s.net), (json) => openWorkspace({ onRun: (sim, label) => { flushTime(); back.remove(); onRun(sim, label); }, initialNet: sandboxFromDiagram(json) }));
   const openBreak = (o = {}) => openBreakDialog(modal, { labId: lab.breakInfo?.src ?? (load('labs-done', {})[lab.id] ? lab.id : ''), n: lab.breakInfo?.n, ...o, onStart: startBreak });
   $('lab-brk-open').onclick = () => openBreak();
@@ -133,7 +153,7 @@ export function openLab(onRun, o = {}) {
     renderList();
     renderHead();
     renderAll();
-    input.focus();
+    if (!matchMedia('(pointer: coarse)').matches) input.focus(); // điện thoại: đừng bật bàn phím và cuộn qua mất đề bài
   }
 
   // ---------------------------------------------------------------- phiên lab
@@ -330,6 +350,7 @@ export function openLab(onRun, o = {}) {
     drawTopo();
     renderTabs();
     renderTerm();
+    showPane('cli');
     input.focus();
   }
   function renderTerm() {
@@ -567,6 +588,7 @@ export function openLab(onRun, o = {}) {
     // nhiệm vụ vừa chuyển sang đạt (so với lần chấm trước) → nháy sáng
     const fresh = res.map((x, i) => x && prev.length === res.length && !prev[i]);
     s.results = res;
+    $('lab-pane-n').textContent = s.exam ? '' : `${res.filter(Boolean).length}/${res.length}`;
     if (s.exam) { renderExamSide(); return; } // đang thi: không lộ tiến độ (kể cả dấu ✓ ở danh sách lab)
     const ok = res.filter(Boolean).length;
     const all = ok === res.length;

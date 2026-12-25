@@ -276,8 +276,21 @@ export function statusUp(net, devId, port) {
   const l = linkAt(net, devId, port);
   if (!l) return false;
   const p = peerOf(l, devId, port);
-  if (!physAdminUp(net, p.dev, p.port)) return false;
+  if (!physAdminUp(net, p.dev, p.port) || !cableOk(net, l)) return false;
   return !unpowered(d, port, net.devices[p.dev], p.port) && !ethMode(net, devId, port).down;
+}
+/**
+ * Cáp đồng có đúng loại không. Dây không ghi cable (hoặc 'auto') coi như hai đầu có auto-MDIX nên luôn lên.
+ * Không có auto-MDIX: switch (và cổng PC của IP phone) là MDI-X, còn lại (PC, server, router, firewall) là MDI.
+ * Khác nhóm dùng cáp thẳng, cùng nhóm dùng cáp chéo; cáp console (rollover) không mang dữ liệu Ethernet.
+ */
+export const CABLES = { auto: 'Tự chọn đúng (auto-MDIX)', straight: 'Cáp thẳng', cross: 'Cáp chéo', rollover: 'Cáp console (rollover)' };
+const mdix = (d, port) => d.type === 'switch' || port === 'pc0';
+export function cableOk(net, l) {
+  if (!l.cable || l.cable === 'auto' || l.ap.startsWith('s')) return true;
+  if (l.cable === 'rollover') return false;
+  const same = mdix(net.devices[l.a], l.ap) === mdix(net.devices[l.b], l.bp);
+  return l.cable === (same ? 'cross' : 'straight');
 }
 /** Module quang tương thích: cùng loại SFP, đúng loại sợi và trong cự ly. SX: multimode 550 m; LX: singlemode 10 km. */
 const SFP = { SX: { fiber: 'MMF', max: 550 }, LX: { fiber: 'SMF', max: 10000 } };
@@ -518,7 +531,7 @@ export function flood(net, src, diag) {
   if (d0.phone && !statusUp(net, src.dev, 'fa0')) { note(`${d0.name} chưa có nguồn (cổng switch tắt PoE)`); return out; }
   if (d0.type === 'pc' || d0.type === 'server') sendOut(src.dev, 'fa0', d0.phone ? voiceOf(src.dev) : null, [], null);
   else if (d0.type === 'router') {
-    if (!ifUp(net, src.dev, src.ifn)) { note(`${d0.name} ${longIf(src.ifn)} chưa up (shutdown/chưa cắm dây/chưa encapsulation/lệch đóng gói serial)`); return out; }
+    if (!ifUp(net, src.dev, src.ifn)) { note(`${d0.name} ${longIf(src.ifn)} chưa up (shutdown/chưa cắm dây/sai loại cáp/chưa encapsulation/lệch đóng gói serial)`); return out; }
     const f = d0.ifaces[src.ifn];
     if (src.ifn.startsWith('tu')) {
       // tunnel = đường ảo điểm-điểm: "nhìn thấy" đúng router ở đầu kia (frame thật đi trong GRE)

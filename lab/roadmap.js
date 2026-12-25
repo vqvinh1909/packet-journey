@@ -26,7 +26,7 @@ const NS_STAGE = {
     ['M02', 'Bức tranh tấn công: phishing, malware, Layer 2, web, DDoS, APT', 7, 13, ['s41', 's42', 's43', 's46', 's45', 's44'], ['S01', 'S02', 'S03', 'S05']],
     ['M03', 'Phòng thủ cấp tổ chức: chính sách, MFA, backup, patch, EDR, ransomware', 14, 21],
     ['M04', 'Bảo vệ hạ tầng: phân đoạn, hardening, Wi-Fi, server, cloud', 22, 26, ['s49'], ['S04', 'S06', 'L20', 'N15', 'N16', 'N17']],
-    ['M05', 'Firewall và VPN: perimeter, NGFW, thiết bị hãng, VPN, Zero Trust', 27, 31, ['s48'], ['F01', 'F02', 'F03', 'F04', 'Z01', 'Z02', 'Z03', 'FG01', 'FG02', 'PA01', 'PA02', 'SP01', 'SP02', 'CP01', 'CP02', 'PF01', 'PF02', 'C05', 'D03']],
+    ['M05', 'Firewall và VPN: perimeter, NGFW, thiết bị hãng, VPN, Zero Trust', 27, 31, ['s65', 's48'], ['F01', 'F02', 'F03', 'F04', 'Z01', 'Z02', 'Z03', 'FG01', 'FG02', 'PA01', 'PA02', 'SP01', 'SP02', 'CP01', 'CP02', 'PF01', 'PF02', 'C05', 'D03']],
     ['M06', 'Giám sát và ứng phó: SIEM/SOC, IDS/IPS, quét lỗ hổng, IR, forensics', 32, 38],
     ['M07', 'Thực chiến: mini SOC lab, runbook, Purple Team', 39, 41],
   ].map(([ref, title, from, to, sc = [], shared = []]) => ({ ref, title, lessons: [], docs: nsDocs(from, to), sc, core: [], more: [], shared }))
@@ -50,8 +50,8 @@ const LIB_STAGE = {
       D('Kiwi Syslog Server', '../../Windows-Server/System Administrator/Mon-05_Kiwi-Syslog-Server/Kiwi-Syslog-Server-Giao-trinh.html'),
       D('Sophos Firewall', '../../Windows-Server/System Administrator/Mon-06_Sophos-Firewall/Sophos-Firewall-Giao-trinh.html')]],
     ['DevOps', 'Kubernetes và CI/CD', [
-      D('Kubernetes cho SysOps', '../../SysOps-DevOps/03-Kubernetes cho SysOps/03-Kubernetes-cho-SysOps-Giao-trinh.html'),
-      D('DevOps Automation CI/CD', '../../SysOps-DevOps/04-DevOps Automation CI-CD/04-DevOps-Automation-CICD-Giao-trinh.html')]],
+      D('Kubernetes cho SysOps', '../../SysOps-DevOps/10-Kubernetes cho SysOps/10-Kubernetes-cho-SysOps-Giao-trinh.html'),
+      D('DevOps Automation CI/CD', '../../SysOps-DevOps/11-DevOps Automation CI-CD/11-DevOps-Automation-CICD-Giao-trinh.html')]],
     ['Hạ tầng', 'Ảo hoá, lưu trữ, sao lưu', [
       D('vSphere Virtualization', '../../Virtualization/vSphere_Virtualization.html'),
       D('Storage Enterprise', '../../Storage/Storage_Enterprise.html'),
@@ -64,14 +64,14 @@ const LIB_STAGE = {
     ['Chuẩn', 'Quản trị và tiêu chuẩn: ITIL, NIST, ISO 27001', [
       D('ITIL và COBIT', '../../Advanced-Architecture/01-ITIL-COBIT/Mon-01-ITIL-COBIT-Textbook.html'),
       D('NIST và ISO 27001', '../../Advanced-Architecture/02-NIST-ISO27001/Mon-02-NIST-ISO27001-Textbook.html')]],
-  ].map(([ref, title, docs]) => ({ ref, title, lessons: [], docs, sc: [], core: [], more: [], quiz: ref, gap: ref === 'Wireshark' ? 'chưa mở được file .pcap ngoài; bài tập dùng gói của các kịch bản' : 'chưa có lab cho mảng này, chỉ có quiz ôn lý thuyết' })),
+  ].map(([ref, title, docs]) => ({ ref, title, lessons: [], docs, sc: [], core: [], more: [], quiz: ref, gap: ref === 'Wireshark' ? 'mở file .pcap của bạn ở nút 📂 Mở .pcap; bài tập dùng gói của các kịch bản' : 'chưa có lab cho mảng này, chỉ có quiz ôn lý thuyết' })),
 };
 
 export const ROADMAP = [
   {
     id: 'infra', name: 'Hạ tầng & kết nối mạng', weight: 25,
     topics: [
-      { ref: 'Mở đầu', title: 'Gói tin đi trong mạng như thế nào', lessons: [1, 2], sc: ['s01', 's14'], core: ['A01'], more: ['A25', 'A03', 'A04'] },
+      { ref: 'Mở đầu', title: 'Gói tin đi trong mạng như thế nào', lessons: [1, 2], sc: ['s01', 's14', 's61'], core: ['A01'], more: ['A25', 'A03', 'A04'] },
       { ref: '1.1', title: 'Cáp và lỗi interface', lessons: [3, 4], sc: [], core: ['C01', 'N10', 'N19'], more: [] },
       { ref: '1.2', title: 'Hypervisor, máy ảo, container', lessons: [32], sc: [], core: ['N12'], more: [], notes: [
         'Máy ảo (VM): phần mềm giả lập cả một máy tính, có hệ điều hành riêng, CPU, RAM, ổ đĩa và card mạng ảo (vNIC).',
@@ -81,7 +81,7 @@ export const ROADMAP = [
       ] },
       { ref: '1.3', title: 'Địa chỉ IPv4 và subnet', lessons: [5], sc: ['s02', 's16'], core: ['L01', 'A02'], more: ['A06', 'B01'] },
       { ref: '1.4', title: 'Địa chỉ IPv6', lessons: [6], sc: ['s26', 's28'], core: ['X05'], more: [] },
-      { ref: '1.5', title: 'Nguyên lý Wi-Fi: băng tần, kênh, bảo mật', lessons: [24], sc: [], core: ['W03', 'W05'], more: [] },
+      { ref: '1.5', title: 'Nguyên lý Wi-Fi: băng tần, kênh, bảo mật', lessons: [24], sc: ['s50', 's51'], core: ['W03', 'W05'], more: [] },
       { ref: '1.6', title: 'Xử lý lỗi kết nối máy khách có dây và Wi-Fi', lessons: [], sc: ['s22'], core: ['W04', 'N20'], more: [] },
       { ref: '1.7', title: 'DHCPv4: client, server, relay', lessons: [19], sc: ['s09'], core: ['L16'], more: ['A18'] },
     ],
@@ -90,12 +90,12 @@ export const ROADMAP = [
     id: 'switching', name: 'Switching & truy cập mạng', weight: 25,
     topics: [
       { ref: '2.2', title: 'Cấu hình switch và VLAN cho cổng người dùng', lessons: [7, 8], sc: ['s03', 's23'], core: ['L02', 'L03', 'A05', 'N11'], more: ['B08', 'N07'] },
-      { ref: '2.2.b', title: 'Nối AP và WLC vào switch', lessons: [25, 36], sc: [], core: ['W01', 'W02'], more: [] },
+      { ref: '2.2.b', title: 'Nối AP và WLC vào switch', lessons: [25, 36], sc: ['s52'], core: ['W01', 'W02'], more: [] },
       { ref: '2.1.a', title: 'Cổng Layer 2 và cổng định tuyến Layer 3', lessons: [], sc: [], core: ['N23'], more: [] },
       { ref: '2.1.b', title: 'Trunk 802.1Q', lessons: [9], sc: ['s04'], core: ['L04', 'A09'], more: ['A15', 'C04'] },
-      { ref: '2.1.c', title: 'EtherChannel LACP', lessons: [10], sc: [], core: ['L05'], more: ['A24'] },
+      { ref: '2.1.c', title: 'EtherChannel LACP', lessons: [10], sc: ['s58'], core: ['L05'], more: ['A24'] },
       { ref: '2.1.d', title: 'SVI và định tuyến giữa các VLAN', lessons: [12], sc: ['s06'], core: ['L07', 'A16'], more: ['B03', 'B06', 'B02'] },
-      { ref: '2.3', title: 'Kiểm tra sơ đồ bằng CDP và LLDP', lessons: [], sc: [], core: ['A07', 'N01'], more: [] },
+      { ref: '2.3', title: 'Kiểm tra sơ đồ bằng CDP và LLDP', lessons: [], sc: ['s59'], core: ['A07', 'N01'], more: [] },
       { ref: '2.4', title: 'Xử lý sự cố bằng show, ping, traceroute', lessons: [], sc: ['s15'], core: ['T01', 'C03'], more: ['T05'] },
       { ref: '2.5', title: 'Rapid PVST+: root, vai trò cổng, PortFast, BPDU Guard', lessons: [10], sc: ['s05', 's19'], core: ['A12', 'A13', 'N14'], more: ['D05'] },
     ],
@@ -104,17 +104,17 @@ export const ROADMAP = [
     id: 'routing', name: 'Định tuyến IP', weight: 20,
     topics: [
       { ref: '3.1', title: 'Đọc bảng định tuyến', lessons: [11], sc: [], core: ['L06'], more: [] },
-      { ref: '3.2', title: 'Static route: default, network, host, floating', lessons: [13], sc: [], core: ['L08', 'L09'], more: ['A17', 'B04', 'B05', 'N03', 'T06'] },
+      { ref: '3.2', title: 'Static route: default, network, host, floating', lessons: [13], sc: ['s60'], core: ['L08', 'L09'], more: ['A17', 'B04', 'B05', 'N03', 'T06'] },
       { ref: '3.3', title: 'OSPF một vùng: OSPFv2 và OSPFv3', lessons: [14], sc: ['s07', 's27'], core: ['L10', 'A14', 'N02'], more: ['L11', 'B09', 'T02', 'T04'] },
-      { ref: '3.4', title: 'Đọc trạng thái HSRP và VRRP', lessons: [21, 23], sc: ['s13'], core: ['L19', 'A22'], more: ['A23', 'T03'] },
+      { ref: '3.4', title: 'Đọc trạng thái HSRP và VRRP', lessons: [21, 23], sc: ['s13', 's63'], core: ['L19', 'A22'], more: ['A23', 'T03'] },
     ],
   },
   {
     id: 'services', name: 'Dịch vụ mạng & bảo mật', weight: 20,
     topics: [
-      { ref: '4.1', title: 'Tài khoản local và AAA', lessons: [27], sc: [], core: ['S04', 'N17'], more: [] },
+      { ref: '4.1', title: 'Tài khoản local và AAA', lessons: [27], sc: ['s56', 's57'], core: ['S04', 'N17'], more: [] },
       { ref: '4.2', title: 'Quản lý file cấu hình và IOS', lessons: [], sc: [], core: ['B10', 'N18'], more: ['N08'] },
-      { ref: '4.3', title: 'NAT và PAT', lessons: [20], sc: ['s11'], core: ['L17', 'L18'], more: ['A19', 'A20', 'A21'] },
+      { ref: '4.3', title: 'NAT và PAT', lessons: [20], sc: ['s11', 's64'], core: ['L17', 'L18'], more: ['A19', 'A20', 'A21'] },
       { ref: '4.4', title: 'Bản ghi DNS', lessons: [31], sc: ['s10'], core: ['N09'], more: [] },
       { ref: '4.5', title: 'VPN IPsec', lessons: [22], sc: [], core: ['C05'], more: ['D03'] },
       { ref: '4.6', title: 'ACL IPv4', lessons: [16, 17], sc: ['s12'], core: ['L13', 'L14', 'A10'], more: ['A08', 'N06'] },
@@ -139,9 +139,9 @@ export const ROADMAP = [
         'Automation-based: công cụ như Ansible chạy lệnh và đẩy cấu hình hàng loạt theo kịch bản.',
         'Infrastructure as Code: cấu hình mong muốn nằm trong tệp có quản lý phiên bản, duyệt rồi mới áp dụng, và chạy lại không gây thay đổi thừa.',
       ] },
-      { ref: '5.4', title: 'SNMP', lessons: [], sc: [], core: ['N04'], more: ['N05'] },
+      { ref: '5.4', title: 'SNMP', lessons: [], sc: ['s55'], core: ['N04'], more: ['N05'] },
       { ref: '5.5', title: 'Chạy lệnh bằng Ansible', lessons: [30], sc: [], core: ['N21'], more: [] },
-      { ref: '5.6', title: 'Đọc syslog: mức độ và facility', lessons: [18], sc: [], core: ['L15'], more: [] },
+      { ref: '5.6', title: 'Đọc syslog: mức độ và facility', lessons: [18], sc: ['s53', 's54'], core: ['L15'], more: [] },
     ],
   },
   {
@@ -167,18 +167,18 @@ export const ROADMAP = [
         'Container dùng chung kernel, nhẹ và khởi động nhanh hơn VM. Trên Catalyst có thể chạy ứng dụng container qua IOx.',
       ] },
       { ref: '2.3', title: 'LISP và VXLAN', lessons: [], docs: [{ label: 'Bài 7 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-07_LISP-VXLAN.md' }], sc: ['s35', 's30'], core: [], more: [] },
-      { ref: '2.2', title: 'VRF, GRE, IPsec', lessons: [], docs: [{ label: 'Bài 6 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-06_VRF-GRE-IPsec.md' }], sc: [], core: [], more: ['E01'] },
+      { ref: '2.2', title: 'VRF, GRE, IPsec', lessons: [], docs: [{ label: 'Bài 6 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-06_VRF-GRE-IPsec.md' }], sc: ['s62'], core: [], more: ['E01'] },
       { ref: '3.1', title: 'RSTP, MST, Root Guard, BPDU Guard', lessons: [], docs: [{ label: 'Bài 8 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-08_Layer-2.md' }], sc: [], core: [], more: ['E03'] },
       { ref: '3.2', title: 'OSPF nhiều vùng, tóm tắt, lọc; so với EIGRP', lessons: [], docs: [{ label: 'Bài 9 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-09_Layer-3.md' }], sc: [], core: [], more: ['E02'], notes: [
         'EIGRP là distance vector nâng cao: tính bằng DUAL, có đường dự phòng feasible successor nên hội tụ ngay, cân bằng tải không đều bằng variance.',
         'OSPF là link-state: mọi router trong vùng có cùng bản đồ và chạy SPF, cân bằng tải chỉ khi chi phí bằng nhau, chia vùng để giới hạn phạm vi cập nhật.',
       ] },
-      { ref: '3.3', title: 'Multicast: RPF, PIM SM, IGMP, SSM, BIDIR, MSDP', lessons: [], docs: [{ label: 'Bài 11 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-11_Multicast.md' }], sc: ['s33'], core: [], more: [] },
+      { ref: '3.3', title: 'Multicast: RPF, PIM SM, IGMP, SSM, BIDIR, MSDP', lessons: [], docs: [{ label: 'Bài 11 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-11_Multicast.md' }], sc: ['s33', 's67'], core: [], more: [] },
       { ref: '3.3', title: 'PTP', lessons: [], docs: [{ label: 'Bài 10 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-10_NTP-NAT-FHRP.md' }], sc: [], core: [], more: [], notes: [
         'PTP (IEEE 1588) đồng bộ tới mức dưới micro giây nhờ phần cứng đóng dấu thời gian. NTP thường chỉ đạt mức mili giây.',
         'Grandmaster là nguồn gốc. Boundary clock nhận thời gian rồi phát lại ở từng chặng, transparent clock ghi thêm thời gian gói nằm trong switch.',
       ] },
-      { ref: '4.2, 4.3, 4.4', title: 'NetFlow, SPAN, IP SLA', lessons: [], docs: [{ label: 'Bài 13 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-13_NetFlow-SPAN-IPSLA.md' }], sc: [], core: [], more: ['E04', 'E05', 'E06'] },
+      { ref: '4.2, 4.3, 4.4', title: 'NetFlow, SPAN, IP SLA', lessons: [], docs: [{ label: 'Bài 13 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-13_NetFlow-SPAN-IPSLA.md' }], sc: ['s66'], core: [], more: ['E04', 'E05', 'E06'] },
       { ref: '4.5', title: 'Catalyst Center: quản lý, assurance, AI', lessons: [], docs: [{ label: 'Bài 14 ENCOR', path: '../CCNP/Module-01_ENCOR/Bai-14_Catalyst-Center.md' }], sc: [], core: [], more: [], notes: [
         'Khác cách quản lý truyền thống: thiết kế và chính sách đặt tập trung, thiết bị nhận cấu hình tự động thay vì gõ CLI từng máy.',
         'Workflow gồm Design, Policy, Provision, Assurance. Plug and Play đưa thiết bị mới vào mạng không cần gõ tay.',
@@ -248,11 +248,21 @@ export const ROADMAP = [
   },
   ...NP_STAGES,
   {
+    id: 'fault', name: 'Xử lý sự cố thực tế (không tính tiến độ CCNA)', weight: 0, optional: true,
+    topics: [
+      { ref: 'Lớp 2', title: 'Nối vòng, xác thực cổng, chuyển AP', lessons: [10, 24], sc: ['s74', 's80', 's81'], core: [], more: [], shared: ['N15', 'S05', 'W04', 'W05'] },
+      { ref: 'Dịch vụ', title: 'Trùng IP, DHCP relay, DNS cache, router IPv6 lạ', lessons: [19], sc: ['s73', 's78', 's77', 's75'], core: [], more: [], shared: ['A18', 'N09', 'N16', 'A02'] },
+      { ref: 'Lớp 3', title: 'OSPF kẹt EXSTART, đường về khác đường đi, BGP mất route', lessons: [14], sc: ['s72', 's71', 's76'], core: [], more: [], shared: ['T04', 'F03', 'R13', 'T02'] },
+      { ref: 'WAN', title: 'MTU qua đường hầm, hết cổng NAT', lessons: [20], sc: ['s70', 's79'], core: [], more: [], shared: ['X02', 'A19'] },
+    ],
+  },
+  {
     id: 'beyond', name: 'Sau CCNA v2.0 (không tính tiến độ)', weight: 0, optional: true,
     topics: [
       { ref: 'CCNP', title: 'OSPF nhiều vùng, EIGRP, BGP, redistribution', lessons: [15], sc: ['s18', 's08', 's17', 's21'], core: [], more: ['L12', 'D04', 'X03'] },
       { ref: 'CCNP', title: 'VTP, DTP nâng cao, Private VLAN, MST', lessons: [], sc: ['s24'], core: [], more: ['A11', 'D01', 'A26', 'D02'] },
-      { ref: 'WAN', title: 'Serial, PPP, GRE', lessons: [], sc: [], core: [], more: ['C02', 'X02'] },
+      { ref: 'WAN', title: 'Serial, PPP, PPPoE, GRE', lessons: [], sc: ['s68'], core: [], more: ['C02', 'X02'] },
+      { ref: 'Web', title: 'HTTP/3 và QUIC', lessons: [2], sc: ['s69'], core: [], more: [] },
       { ref: 'QoS', title: 'Đánh dấu và xếp hàng', lessons: [34], sc: ['s20', 's25'], core: [], more: [] },
       { ref: 'Voice', title: 'VoIP: SIP, RTP, codec', lessons: [], sc: ['s40'], core: [], more: [] },
       { ref: 'SP/DC', title: 'MPLS, Segment Routing, VXLAN và EVPN', lessons: [], sc: ['s31', 's32'], core: [], more: [] },
@@ -287,6 +297,12 @@ export const topicKey = (t) => `${t.ref}:${t.title}`;
 /** Kịch bản đạt khi quiz đúng từ 60% số câu; kịch bản không có quiz thì không tính. */
 export const scenarioDone = (id, st) => { const n = st.quizSize[id]; return !!n && (st.quizBest[id] || 0) >= Math.ceil(n * 0.6); };
 
+/** Lab nên làm ngay sau kịch bản `id` ("s11"): lab đầu tiên của chủ đề lộ trình chứa nó, null nếu chủ đề không có lab. */
+export function labAfter(id) {
+  const t = ROADMAP.flatMap((s) => s.topics).find((x) => x.sc.includes(id));
+  return t?.core[0] || t?.more[0] || t?.shared?.[t.sc.indexOf(id)] || null; // `shared` của chặng sự cố xếp cùng thứ tự với `sc`
+}
+
 /** Việc bắt buộc của một chủ đề: phần lý thuyết (tích tay), quiz kịch bản, lab core. */
 export function topicItems(t, st) {
   return [
@@ -311,4 +327,46 @@ export function roadmapProgress(st) {
     }
   }
   return { done, total, pct: total ? Math.round((done / total) * 100) : 0, next };
+}
+
+// ---------------------------------------------------------------- ôn lại cách quãng
+// Quiz dưới 70% → ôn lại sau 1 ngày; làm đạt khi đang trong lịch thì giãn dần 3 → 7 → 14 ngày, đạt ở mốc 14 ngày là xong.
+export const REVIEW_DAYS = [1, 3, 7, 14];
+const DAY = 864e5;
+/** Lịch ôn mới của một bài sau một lượt quiz ({ step, due } hoặc null = không cần ôn). */
+export function nextReview(entry, pct, now = Date.now()) {
+  if (pct < 0.7) return { step: 0, due: now + DAY };
+  if (!entry) return null;
+  const step = entry.step + 1;
+  return step < REVIEW_DAYS.length ? { step, due: now + REVIEW_DAYS[step] * DAY } : null;
+}
+/** Các bài đã tới hạn ôn, hạn sớm nhất trước: [[id, entry], ...]. */
+export const dueReviews = (rev, now = Date.now()) => Object.entries(rev).filter(([, e]) => e.due <= now).sort((a, b) => a[1].due - b[1].due);
+
+// ---------------------------------------------------------------- kế hoạch theo ngày thi
+// shortcut: thời lượng ước tính cố định theo loại việc, đổi khi từng bài có thời lượng riêng.
+export const PLAN_MIN = { read: 45, sc: 20, lab: 30 };
+/** Mảng đề thi (lab/ccna-exam.js DOMAINS) ↔ chặng lộ trình. */
+export const EXAM_STAGE = { infra: 'infra', sw: 'switching', rt: 'routing', svc: 'services', ops: 'operations' };
+
+/**
+ * Chia các chủ đề chưa xong (chặng bắt buộc, trừ `skip`) vào từng tuần theo thứ tự lộ trình, mỗi tuần tối đa hoursPerWeek giờ.
+ * Một chủ đề không bị cắt đôi. Trả { weeks: [[{ stage, topic, min }]], totalMin, fits } — fits=false khi không còn chừa được tuần cuối để thi thử.
+ */
+export function makePlan(st, { weeks, hoursPerWeek, skip = [] }) {
+  const cap = Math.max(1, hoursPerWeek) * 60, out = [[]];
+  let used = 0, totalMin = 0;
+  for (const stage of ROADMAP) {
+    if (stage.optional || skip.includes(stage.id)) continue;
+    for (const topic of stage.topics) {
+      const min = topicItems(topic, st).filter((x) => !x.done)
+        .reduce((s, x) => s + PLAN_MIN[x.kind] * (x.kind === 'read' ? Math.max(1, topic.lessons.length) : 1), 0);
+      if (!min) continue;
+      if (used && used + min > cap) { out.push([]); used = 0; }
+      out[out.length - 1].push({ stage, topic, min });
+      used += min; totalMin += min;
+    }
+  }
+  const plan = out[0].length ? out : [];
+  return { weeks: plan, totalMin, fits: plan.length + 1 <= Math.max(1, weeks) };
 }

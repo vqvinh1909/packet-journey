@@ -503,7 +503,7 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     return `<div class="dg-row" data-ns="${ns}"><label>Kiểu<select data-es="style">${opt(['straight', 'Thẳng'], ['ortho', 'Gấp khúc'], ['curve', 'Cong'])(e.style)}</select></label><label>Nét<select data-es="dash">${opt(['solid', 'Liền'], ['dash', 'Gạch'], ['dot', 'Chấm'])(e.dash)}</select></label></div>` +
       `<label>Loại cáp<select data-es="cable">${opt(['ethernet', 'Ethernet'], ['fiber', 'Cáp quang'], ['serial', 'Serial'], ['wifi', 'Wi-Fi'], ['vpn', 'VPN / tunnel'], ['console', 'Console'])(e.cable || 'ethernet')}</select></label>` +
       `<div class="dg-row"><label>Màu<input type="color" data-es="color" value="${hex(e.color || '#4a6785')}"></label><label>Dày<input type="number" min="1" max="10" data-es="width" value="${e.width || 2}"></label></div>` +
-      `<div class="dg-row"><label>Đầu A<select data-es="arrowAType">${opt(...D.EDGE_ARROW_TYPES)(D.edgeArrowType(e,'A'))}</select></label><label>Đầu B<select data-es="arrowBType">${opt(...D.EDGE_ARROW_TYPES)(D.edgeArrowType(e,'B'))}</select></label></div>`;
+      `<div class="dg-row dg-row-wide"><label>Đầu A<select data-es="arrowAType">${opt(...D.EDGE_ARROW_TYPES)(D.edgeArrowType(e,'A'))}</select></label><label>Đầu B<select data-es="arrowBType">${opt(...D.EDGE_ARROW_TYPES)(D.edgeArrowType(e,'B'))}</select></label></div>`;
   }
   function bindEdgeStyle(f, e, cb) {
     f.querySelectorAll('[data-es]').forEach((inp) => {

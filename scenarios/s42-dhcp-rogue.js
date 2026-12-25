@@ -28,7 +28,7 @@ export function build() {
     devices: [
       { id: 'pc', type: 'host', name: 'Client', x: 160, y: 120, color: '#2c5f8a', lines: ['chưa có IP', CLIENT.mac] },
       { id: 'sw', type: 'switch', name: 'SW1', x: 500, y: 120, lines: ['VLAN 10'] },
-      { id: 'srv', type: 'host', name: 'DHCP thật', x: 840, y: 120, color: '#2e7d5b', lines: ['192.168.1.1', 'ở xa hơn, trả lời chậm'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'DHCP thật', x: 840, y: 120, color: '#2e7d5b', lines: ['192.168.1.1', 'ở xa hơn, trả lời chậm'] },
       { id: 'rogue', type: 'host', name: 'DHCP giả', x: 500, y: 310, color: '#a0433a', lines: [ROGUE.ip, ROGUE.mac] },
     ],
     links: [{ id: 'l1', a: 'pc', b: 'sw' }, { id: 'l2', a: 'sw', b: 'srv' }, { id: 'l3', a: 'sw', b: 'rogue' }],

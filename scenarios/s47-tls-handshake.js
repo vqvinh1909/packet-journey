@@ -25,7 +25,7 @@ export function build() {
     viewBox: '0 0 1000 260',
     devices: [
       { id: 'cli', type: 'host', name: 'Trình duyệt', x: 200, y: 130, color: '#2c5f8a', lines: [CLI.ip, `cổng ${CLI.port}`] },
-      { id: 'srv', type: 'host', name: 'Web Server', x: 760, y: 130, color: '#2e7d5b', lines: [SNI, 'cổng 443 (HTTPS)'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'Web Server', x: 760, y: 130, color: '#2e7d5b', lines: [SNI, 'cổng 443 (HTTPS)'] },
     ],
     links: [{ id: 'l', a: 'cli', b: 'srv', labelMid: 'TCP 443' }],
   };

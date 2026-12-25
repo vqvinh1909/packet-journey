@@ -33,7 +33,7 @@ export function build() {
       { id: 'sw', type: 'switch', name: 'SW1', x: 300, y: 230, lines: ['PoE, voice vlan 20'] },
       { id: 'r1', type: 'router', name: 'R1', x: 530, y: 230, lines: ['QoS, ưu tiên EF'] },
       { id: 'b', type: 'host', name: `IP Phone ${B.ext}`, x: 880, y: 230, color: '#2e7d5b', lines: [B.ip] },
-      { id: 'pbx', type: 'host', name: 'Tổng đài IP', x: 530, y: 60, color: '#6b4fa0', lines: [PBX.ip, 'SIP proxy, registrar'] },
+      { id: 'pbx', type: 'host', icon: 'server', name: 'Tổng đài IP', x: 530, y: 60, color: '#6b4fa0', lines: [PBX.ip, 'SIP proxy, registrar'] },
     ],
     links: [
       { id: 'la', a: 'a', b: 'sw' },

@@ -186,4 +186,28 @@ export const HARD = {
     H('SIP trả "486 Busy Here" nghĩa là?', 'Máy bị gọi đang bận', ['Không tìm thấy máy', 'Sai mật khẩu', 'Cuộc gọi đã kết nối'], '404 là không tìm thấy, 401/407 là cần xác thực.'),
     H('Jitter buffer làm gì?', 'Giữ gói một chút để phát đều, đổi lại tăng độ trễ', ['Nén âm thanh', 'Mã hoá RTP', 'Chọn codec'], 'Buffer quá nhỏ gây rè, quá lớn gây trễ.'),
   ],
+  's64-static-nat': [
+    H('ACL chiều vào trên cổng outside của router IOS phải ghi IP nào của web server có NAT tĩnh?', 'IP public (inside global)', ['IP private (inside local)', 'IP của cổng inside', 'IP của khách'], 'IOS xét ACL chiều vào trước khi NAT, lúc đó đích vẫn là IP public. Cisco ASA từ bản 8.3 thì ngược lại, ghi IP thật.'),
+    H('Router ở nhà có IP WAN là 100.72.5.9. Vì sao mở port mãi không được?', 'Nhà mạng dùng CGNAT nên IP này không phải IP public', ['Router hỏng cổng WAN', 'Phải mở thêm UDP 53', 'Vì địa chỉ này là loopback'], '100.64.0.0/10 dành cho CGNAT. Phải xin IP public, hoặc dùng VPN hay dịch vụ tunnel.'),
+  ],
+  's65-stateful-firewall': [
+    H('Ứng dụng giữ kết nối tới database, để im 2 giờ thì lỗi. Firewall có TCP timeout 1 giờ. Cách sửa hợp lý?', 'Bật TCP keepalive ở ứng dụng, hoặc tăng timeout riêng cho luồng này', ['Mở mọi cổng từ ngoài vào', 'Tắt firewall', 'Đổi TCP sang ICMP'], 'Phiên im lặng bị xoá khỏi bảng, gói sau đó không khớp phiên nên bị bỏ.'),
+    H('Log firewall báo \'TCP not SYN\' hoặc \'no connection\' hàng loạt. Nghi ngờ gì đầu tiên?', 'Đường đi và đường về không cùng qua một firewall', ['Sai mật khẩu Wi-Fi', 'Hết địa chỉ DHCP', 'Sai native VLAN'], 'Firewall thấy gói giữa chừng của kết nối mà nó chưa từng thấy SYN.'),
+  ],
+  's66-netflow': [
+    H('Trong 60 giây một luồng có 337500000 byte. Tốc độ trung bình?', '45 Mbps', ['5,6 Mbps', '337 Mbps', '450 Mbps'], '337500000 × 8 / 60 = 45000000 bit mỗi giây.'),
+    H('Collector mới khởi động lại, nhận gói NetFlow v9 nhưng chưa hiện dữ liệu. Vì sao?', 'Chưa nhận được template, phải chờ router gửi lại', ['Sai community SNMP', 'Router hết bộ nhớ', 'NetFlow v9 cần TCP'], 'Router gửi template theo chu kỳ. Có thể giảm chu kỳ này để collector đọc được sớm hơn.'),
+  ],
+  's67-igmp-snooping': [
+    H('50 camera, mỗi cái 8 Mbps multicast, chung một VLAN không có snooping. Mỗi cổng nhận bao nhiêu?', '400 Mbps', ['8 Mbps', '50 Mbps', '58 Mbps'], 'Flood nên cổng nào cũng nhận đủ mọi luồng: 50 × 8 = 400 Mbps.'),
+    H('Lệnh nào xem cổng nào đang tham gia nhóm multicast trên Catalyst?', 'show ip igmp snooping groups', ['show mac address-table static', 'show ip route multicast', 'show vlan brief'], 'Cổng có router thì xem bằng show ip igmp snooping mrouter.'),
+  ],
+  's68-pppoe': [
+    H('Debug chỉ thấy PADI gửi đi, không có PADO về. Hướng kiểm tra?', 'Dây quang, VLAN của nhà mạng, ONT đã ở chế độ bridge chưa', ['Sai mật khẩu PPPoE', 'Sai MSS', 'Hết phiên NAT'], 'Chưa tới bước đăng nhập, nên lỗi nằm ở tầng 1 và tầng 2.'),
+    H('PADS đã nhận, LCP xong rồi phiên bị cắt ngay, log có CHAP Failure. Nguyên nhân hay gặp?', 'Sai tên đăng nhập hoặc mật khẩu nhà mạng cấp', ['Đứt cáp quang', 'MTU quá lớn', 'Trùng IP trong LAN'], 'Đã qua phần tìm kiếm và LCP nên đường truyền tốt, chỉ hỏng ở bước xác thực.'),
+  ],
+  's69-quic-http3': [
+    H('Trang web tải 20 ảnh, mạng rớt 2% gói. Vì sao HTTP/3 thường mượt hơn HTTP/2?', 'Mất một gói chỉ làm chậm luồng chứa gói đó', ['UDP không bao giờ mất gói', 'HTTP/3 không cần ACK', 'HTTP/3 bỏ qua ảnh bị mất'], 'HTTP/2 trên TCP phải chờ đoạn mất rồi mới giao phần sau, kể cả của ảnh khác.'),
+    H('Vì sao gói UDP chứa Initial của client phải dài ít nhất 1200 byte?', 'Hạn chế lợi dụng khuếch đại và thử đường đi chở được cỡ đó', ['Vì header UDP dài 1200 byte', 'Để khớp MTU của PPPoE', 'Để chứa mật khẩu'], 'Trước khi xác minh địa chỉ client, server chỉ được gửi tối đa gấp 3 lần số byte đã nhận.'),
+  ],
 };

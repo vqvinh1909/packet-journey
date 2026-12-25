@@ -1,6 +1,6 @@
 {
-  "name": "Packet Journey — Hành trình gói tin",
-  "short_name": "Packet Journey",
+  "name": "NetJourney — Học mạng bằng mô phỏng và lab",
+  "short_name": "NetJourney",
   "description": "App học mạng CCNA/CCNP: mô phỏng gói tin qua từng tầng, dựng byte thật, xuất .pcap.",
   "lang": "vi",
   "start_url": ".",

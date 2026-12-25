@@ -85,6 +85,13 @@ export default {
     timeField(w, 'stp.maxage', 'Max Age', fields.maxAge ?? 20, 'Giữ thông tin BPDU tối đa bao lâu (mặc định 20s).');
     timeField(w, 'stp.hello', 'Hello Time', fields.hello ?? 2, 'Chu kỳ root phát BPDU (mặc định 2s).');
     timeField(w, 'stp.fwddelay', 'Forward Delay', fields.fwdDelay ?? 15, 'Thời gian ở Listening + Learning (mặc định 15s).');
+    if (fields.version === 2) { // MSTP (version 3) tự ghi byte này trong mstp.js
+      w.field(
+        { name: 'stp.v1len', nameVi: 'Version 1 Length', rfc: 'IEEE 802.1w',
+          descriptionVi: 'Chỉ có ở RSTP, luôn = 0. Vì vậy BPDU của RSTP dài 36 byte, STP dài 35 byte.', display: '0' },
+        () => w.writeUint(0, 1),
+      );
+    }
     return w;
   },
 };

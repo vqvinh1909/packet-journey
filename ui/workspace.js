@@ -12,6 +12,7 @@ import { createCli } from '../lab/ios.js';
 import * as N from '../lab/net.js';
 import { diagramFromSandbox, sandboxFromDiagram } from '../lab/diagram-bridge.js';
 import { checkLab } from '../lab/labs.js';
+import { BUILD_LESSONS, getBuildLesson } from '../lab/build-lessons.js';
 import * as S from '../lab/sandbox.js';
 import { GUI_VENDORS } from '../lab/guifw.js';
 import { renderGuiFw } from './guifw.js';
@@ -29,7 +30,8 @@ import { openDiagram } from './diagram.js';
 
 const MAX_LINES = 800;
 const BOOT_MS = 160; // mỗi dòng log khởi động
-const LAB = S.SANDBOX_LAB;
+/** Bài đang theo trong khung 🧭: chế độ tự do hoặc một bài lắp mạng có hướng dẫn (lab/build-lessons.js). */
+const curLab = () => getBuildLesson(load('ws-lesson', '')) || S.SANDBOX_LAB;
 const nowSec = () => Date.now() / 1000;
 const CAP = 'cap:'; // id cửa sổ capture = 'cap:' + id dây (id thiết bị không chứa ":")
 let W = null; // trạng thái workspace — giữ nguyên khi đóng / mở lại trong cùng phiên trình duyệt
@@ -108,7 +110,7 @@ export function openWorkspace({ onRun, initialNet = null }) {
     const pal = $('ws-pal');
     pal.hidden = !W.pal;
     pal.innerHTML = '<div class="ws-pal-h">Thiết bị <small>(kéo vào canvas hoặc bấm)</small></div>' + S.SANDBOX_VENDORS.map((v) => `<div class="ws-vg"><div class="ws-vh">${esc(v.name)}</div>` +
-      v.kinds.map((k) => `<button class="ws-pi" data-kind="${k}" draggable="true" title="Add node: ${esc(S.SANDBOX_KINDS[k].label)}"><svg viewBox="-32 -26 64 52" class="ws-pic" aria-hidden="true"></svg><span>${esc(S.SANDBOX_KINDS[k].label)}</span></button>`).join('') + '</div>').join('');
+      v.kinds.map((k) => `<button class="ws-pi" data-kind="${k}" draggable="true" title="${esc(S.SANDBOX_KINDS[k].label)}: ${esc(S.KIND_DESC[k] || '')} (bấm hoặc kéo vào canvas để thêm)"><svg viewBox="-32 -26 64 52" class="ws-pic" aria-hidden="true"></svg><span>${esc(S.SANDBOX_KINDS[k].label)}</span></button>`).join('') + '</div>').join('');
     pal.querySelectorAll('.ws-pi').forEach((b) => {
       const k = b.dataset.kind;
       const K = S.SANDBOX_KINDS[k];
@@ -429,7 +431,7 @@ export function openWorkspace({ onRun, initialNet = null }) {
     const m = document.createElement('div');
     m.className = 'ws-menu';
     m.setAttribute('role', 'menu');
-    m.innerHTML = items.map((it, i) => (it === '-' ? '<hr>' : it.head ? `<div class="ws-mh">${esc(it.head)}</div>` : `<button role="menuitem" data-i="${i}"${it.disabled ? ' disabled' : ''}${it.danger ? ' class="danger"' : ''}>${esc(it.label)}</button>`)).join('');
+    m.innerHTML = items.map((it, i) => (it === '-' ? '<hr>' : it.head ? `<div class="ws-mh${it.small ? ' ws-mh-s' : ''}">${esc(it.head)}</div>` : `<button role="menuitem" data-i="${i}"${it.disabled ? ' disabled' : ''}${it.danger ? ' class="danger"' : ''}>${esc(it.label)}</button>`)).join('');
     root.appendChild(m);
     const r = root.getBoundingClientRect();
     m.style.left = Math.min(e.clientX - r.left, r.width - m.offsetWidth - 6) + 'px';
@@ -443,18 +445,49 @@ export function openWorkspace({ onRun, initialNet = null }) {
     const off = S.isOff(d);
     showMenu([
       { head: `${d.name} · ${S.SANDBOX_KINDS[S.kindOf(d)]?.label || d.type}` },
+      ...(S.KIND_DESC[S.kindOf(d)] ? [{ head: S.KIND_DESC[S.kindOf(d)], small: true }] : []),
       { label: '▶ Start', act: () => startDev(id), disabled: !off },
       { label: '■ Stop', act: () => stopDev(id), disabled: off },
       { label: '⟲ Wipe (về cấu hình trống)', act: () => wipeDev(id) },
       '-',
       { label: '🖥 Console', act: () => openConsole(id) },
       { label: '🔗 Nối dây từ đây', act: () => { W.tool = 'wire'; W.pick = [id]; draw(); } },
+      ...(d.type === 'pc' || d.type === 'server' ? [{ label: '🌐 Đặt IP (form)', act: () => ipDialog(id) }] : []),
       { label: '✏ Đổi tên', act: () => renameDev(id) },
       ...(d.type === 'pc' ? [{ label: d.shell === 'vpcs' ? '🪟 Dòng lệnh kiểu Windows (ipconfig…)' : '🐧 Dòng lệnh VPCS (ip, show ip…)', act: () => toggleShell(id) }] : []),
       { label: '⧉ Nhân bản', act: () => { const nid = mut(() => S.duplicateDevice(W.net, id)); persist(); W.sel = nid; draw(); scheduleSide(); } },
       '-',
       { label: '🗑 Xoá', act: () => deleteDev(id), danger: true },
     ], e);
+  }
+  /** Form đặt IP cho PC / server: tĩnh hoặc DHCP (S.setHostIp). */
+  function ipDialog(id) {
+    const d = net().devices[id];
+    const v = (x) => esc(x || '');
+    dialog(`<h3>🌐 Đặt IP cho ${esc(d.name)}</h3>` +
+      `<div class="ws-row ws-ipm"><label><input type="radio" name="w-ipm" value="static"${d.dhcp ? '' : ' checked'}> Tĩnh (static)</label><label><input type="radio" name="w-ipm" value="dhcp"${d.dhcp ? ' checked' : ''}> DHCP</label></div>` +
+      `<div class="ws-ipf"><label>IP <input id="w-ip" value="${v(d.ip)}" placeholder="192.168.1.10"></label>` +
+      `<label>Subnet mask <input id="w-mask" value="${d.ip ? N.prefixToMask(d.prefix) : '255.255.255.0'}"></label>` +
+      `<label>Default gateway <input id="w-gw" value="${v(d.gateway)}" placeholder="192.168.1.1"></label>` +
+      `<label>DNS <input id="w-dns" value="${v(d.dns)}" placeholder="(tuỳ chọn)"></label></div>` +
+      `<div class="ws-err" id="w-err" role="alert"></div><div class="ws-dlg-b"><button id="w-ok" class="btn-accent">Lưu</button><button id="w-x">Huỷ</button></div>`, (dlg, close) => {
+      const q = (s) => dlg.querySelector(s);
+      const sync = () => { const dh = q('[name=w-ipm]:checked').value === 'dhcp'; dlg.querySelectorAll('.ws-ipf input').forEach((i) => (i.disabled = dh)); q('#w-ok').textContent = dh ? 'Xin IP (DHCP)' : 'Lưu'; };
+      dlg.querySelectorAll('[name=w-ipm]').forEach((r) => (r.onchange = sync));
+      sync();
+      q('#w-x').onclick = close;
+      q('#w-ok').onclick = () => {
+        const dhcp = q('[name=w-ipm]:checked').value === 'dhcp';
+        const r = mut(() => S.setHostIp(W.net, id, { dhcp, ip: q('#w-ip').value, mask: q('#w-mask').value, gw: q('#w-gw').value, dns: q('#w-dns').value }));
+        if (r.err) { q('#w-err').textContent = r.err; return; }
+        const x = net().devices[id];
+        termOf(id).push({ t: `— Đặt IP bằng form${dhcp ? ' (DHCP)' : ''}: ${x.ip}/${x.prefix}${x.gateway ? ` gateway ${x.gateway}` : ''}${x.dns ? ` DNS ${x.dns}` : ''} —`, c: 'sys' });
+        if (r.warn) termOf(id).push({ t: `⚠ ${r.warn}`, c: 'sys' });
+        close(); persist(); refreshWin(id); draw(); scheduleSide();
+      };
+      dlg.onkeydown = (e) => { if (e.key === 'Enter') q('#w-ok').click(); };
+      (d.dhcp ? q('#w-ok') : q('#w-ip')).focus();
+    });
   }
   /** PC: đổi giữa VPCS (mặc định của workspace, như EVE-NG) và dòng lệnh kiểu Windows (như các lab). */
   function toggleShell(id) {
@@ -470,7 +503,9 @@ export function openWorkspace({ onRun, initialNet = null }) {
     const A = net().devices[l.a], B = net().devices[l.b];
     const on = C.isCapturing(W.cap, lid), n = W.cap.links[lid]?.pkts.length || 0;
     showMenu([
-      { head: `${A.name} ${N.shortIf(l.ap)} ↔ ${B.name} ${N.shortIf(l.bp)}` },
+      { head: `${A.name} ${N.shortIf(l.ap)} ↔ ${B.name} ${N.shortIf(l.bp)}${l.ap.startsWith('s') ? '' : ` · ${N.CABLES[l.cable || 'auto']}${N.cableOk(net(), l) ? '' : ' (sai loại)'}`}` },
+      ...(l.ap.startsWith('s') ? [] : Object.entries(N.CABLES).filter(([k]) => k !== (l.cable || 'auto')).map(([k, v]) => ({ label: `🔁 Đổi sang ${v}`, act: () => { mut(() => S.setCable(W.net, lid, k)); afterStructural(); } }))),
+      '-',
       on ? { label: '■ Stop capture', act: () => { C.stopCapture(W.cap, lid); draw(); refreshWin(CAP + lid); } } : { label: '▶ Start capture', act: () => startCap(lid) },
       ...(on || n ? [{ label: `📡 Mở cửa sổ capture (${n} gói)`, act: () => openCapWin(lid) }] : []),
       '-',
@@ -504,7 +539,7 @@ export function openWorkspace({ onRun, initialNet = null }) {
     closeMenu();
     const kinds = S.SANDBOX_VENDORS.map((v) => `<optgroup label="${esc(v.name)}">${v.kinds.map((k) => `<option value="${k}">${esc(S.SANDBOX_KINDS[k].label)}</option>`).join('')}</optgroup>`).join('');
     dialog(`<h3>＋ Add node</h3>` +
-      `<label>Mẫu thiết bị <select id="ad-kind">${kinds}</select></label>` +
+      `<label>Mẫu thiết bị <select id="ad-kind">${kinds}</select></label><p class="ws-hint" id="ad-desc"></p>` +
       `<div class="ws-row"><label>Số lượng <input id="ad-n" type="number" min="1" max="20" value="1"></label><label>Tiền tố tên <input id="ad-pre" maxlength="20" autocomplete="off"></label></div>` +
       `<label id="ad-pl">Số cổng <span id="ad-pc"></span></label>` +
       `<div class="ws-ports" id="ad-prev"></div><div class="ws-err" id="ad-err"></div>` +
@@ -516,6 +551,7 @@ export function openWorkspace({ onRun, initialNet = null }) {
       const upd = (kindChanged) => {
         const k = q('ad-kind').value, K = S.SANDBOX_KINDS[k], P = K.ports;
         if (kindChanged && !preEdited) q('ad-pre').value = K.prefix;
+        if (kindChanged) q('ad-desc').textContent = S.KIND_DESC[k] || '';
         if (kindChanged) {
           q('ad-pl').hidden = !P;
           q('ad-pc').innerHTML = !P ? '' : P.choices ? `<select id="ad-ports">${P.choices.map((c) => `<option${c === P.def ? ' selected' : ''}>${c}</option>`).join('')}</select> ${esc(P.unit)}` : `<input id="ad-ports" type="number" min="${P.min}" max="${P.max}" value="${P.def}"> ${esc(P.unit)} (${P.min}–${P.max})`;
@@ -552,13 +588,16 @@ export function openWorkspace({ onRun, initialNet = null }) {
     const fa = S.freePorts(W.net, a), fb = S.freePorts(W.net, b);
     const opt = (d, list) => list.map((p) => `<option value="${p}">${isHost(d) ? 'Fa0' : N.longIf(p)}</option>`).join('');
     dialog(`<h3>🔗 Nối dây</h3>` + (!fa.length || !fb.length ? `<div class="ws-err">${esc(!fa.length ? A.name : B.name)} không còn cổng trống.</div><div class="ws-dlg-b"><button id="w-x">Đóng</button></div>` :
-      `<div class="ws-row"><label>${esc(A.name)} <select id="w-a">${opt(A, fa)}</select></label><label>${esc(B.name)} <select id="w-b">${opt(B, fb)}</select></label></div><div class="ws-err" id="w-err"></div><div class="ws-dlg-b"><button id="w-ok" class="btn-accent">Nối</button><button id="w-x">Huỷ</button></div>`), (dlg, close) => {
+      `<div class="ws-row"><label>${esc(A.name)} <select id="w-a">${opt(A, fa)}</select></label><label>${esc(B.name)} <select id="w-b">${opt(B, fb)}</select></label></div>` +
+      `<div class="ws-row"><label>Loại cáp <select id="w-c">${Object.entries(N.CABLES).map(([k, v]) => `<option value="${k}"${k === W.cable ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>` +
+      `<p class="ws-hint">Không có auto-MDIX: switch nối PC, router, server dùng cáp thẳng; cùng loại (switch–switch, router–router, PC–router, PC–PC) dùng cáp chéo. Chọn sai thì cổng down/down. Cổng serial bỏ qua lựa chọn này.</p><div class="ws-err" id="w-err"></div><div class="ws-dlg-b"><button id="w-ok" class="btn-accent">Nối</button><button id="w-x">Huỷ</button></div>`), (dlg, close) => {
       const done = () => { close(); W.pick = []; W.tool = null; draw(); };
       dlg.querySelector('#w-x').onclick = done;
       const okb = dlg.querySelector('#w-ok');
       if (!okb) return;
       okb.onclick = () => {
-        const err = mut(() => S.connect(W.net, a, dlg.querySelector('#w-a').value, b, dlg.querySelector('#w-b').value));
+        W.cable = dlg.querySelector('#w-c').value; // nhớ loại cáp vừa chọn cho lần nối sau
+        const err = mut(() => S.connect(W.net, a, dlg.querySelector('#w-a').value, b, dlg.querySelector('#w-b').value, W.cable));
         if (err) { dlg.querySelector('#w-err').textContent = err; return; }
         done();
         afterStructural();
@@ -954,19 +993,34 @@ export function openWorkspace({ onRun, initialNet = null }) {
   function scheduleSide() { clearTimeout(scheduleSide.t); scheduleSide.t = setTimeout(renderSide, 60); }
   function renderSide() {
     if (!alive()) return;
+    const LAB = curLab();
     const res = checkLab(LAB, W.net, {});
-    const ok = res.filter(Boolean).length;
-    $('ws-side-t').textContent = `🧭 Lộ trình ${ok}/${res.length}`;
+    const ok = res.filter(Boolean).length, next = res.indexOf(false);
+    $('ws-side-t').textContent = `🧭 ${LAB === S.SANDBOX_LAB ? 'Lộ trình' : LAB.id} ${ok}/${res.length}`;
     $('ws-side-t').classList.toggle('on', W.side);
     const side = $('ws-side');
     side.hidden = !W.side;
     if (!W.side) return;
-    side.innerHTML = `<div class="lab-side-h">Lộ trình gợi ý <span class="lab-score${ok === res.length ? ' all' : ''}">${ok}/${res.length}</span></div>` +
+    const levels = [...new Set(BUILD_LESSONS.map((l) => l.level))];
+    side.innerHTML = `<label class="ws-lsel">Bài <select id="ws-lesson"><option value="">Tự do: nhiệm vụ gợi ý</option>${levels.map((lv) => `<optgroup label="Lắp mạng · ${esc(lv)}">${BUILD_LESSONS.filter((l) => l.level === lv).map((l) => `<option value="${l.id}"${l === LAB ? ' selected' : ''}>${l.id} ${esc(l.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>` +
+      (LAB === S.SANDBOX_LAB ? '' : `<p class="ws-lstory">${esc(LAB.story)}</p><div class="lab-acts"><button id="ws-fresh">🆕 Làm lại trên bàn trống</button></div>`) +
+      `<div class="lab-side-h">${LAB === S.SANDBOX_LAB ? 'Lộ trình gợi ý' : esc(LAB.title)} <span class="lab-score${ok === res.length ? ' all' : ''}">${ok}/${res.length}</span></div>` +
       `<div class="lab-bar"><div style="width:${Math.round((ok / res.length) * 100)}%"></div></div>` +
-      `<ol class="lab-tasks">${LAB.tasks.map((t, i) => `<li class="${res[i] ? 'ok' : 'no'}"><span class="lab-mk">${res[i] ? '✓' : '○'}</span><div><div class="lab-tt">${esc(t.text)}</div><div class="lab-vf">Kiểm tra: <code>${esc(t.verify)}</code></div></div></li>`).join('')}</ol>` +
+      `<ol class="lab-tasks">${LAB.tasks.map((t, i) => `<li class="${res[i] ? 'ok' : 'no'}"><span class="lab-mk">${res[i] ? '✓' : '○'}</span><div><div class="lab-tt">${esc(t.text)}</div><div class="lab-vf">Kiểm tra: <code>${esc(t.verify)}</code></div>` +
+        (i === next && t.doit ? `<button class="ws-doit" data-i="${i}">🪄 Làm giúp bước này</button><div class="ws-err" id="ws-doerr"></div>` : '') + `</div></li>`).join('')}</ol>` +
+      (ok === res.length && LAB !== S.SANDBOX_LAB ? '<p class="ws-ldone">🎉 Xong bài! Chọn bài tiếp theo ở ô Bài phía trên.</p>' : '') +
       `<div class="lab-acts"><button id="ws-hint">💡 Gợi ý (${W.hintN}/${LAB.hints.length})</button></div>` +
       (W.hintN ? `<ul class="lab-hints">${LAB.hints.slice(0, W.hintN).map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : '');
     $('ws-hint').onclick = () => { if (W.hintN < LAB.hints.length) W.hintN += 1; renderSide(); };
+    $('ws-lesson').onchange = (e) => { save('ws-lesson', e.target.value); W.hintN = 0; renderSide(); };
+    const fresh = $('ws-fresh');
+    if (fresh) fresh.onclick = () => { if (!Object.keys(net().devices).length || confirm('Xoá mạng đang có để làm bài từ bàn trống? (Hoàn tác được bằng ↶)')) replaceNet(S.emptySandbox()); };
+    side.querySelector('.ws-doit')?.addEventListener('click', (e) => {
+      const t = LAB.tasks[+e.target.dataset.i];
+      const err = mut(() => t.doit(W.net));
+      if (err) { $('ws-doerr').textContent = err; return; }
+      afterStructural(); scheduleSide();
+    });
   }
 
   // ---------------------------------------------------------------- thanh công cụ
@@ -1001,7 +1055,7 @@ export function openWorkspace({ onRun, initialNet = null }) {
     const blob = new Blob([JSON.stringify(S.exportSandbox(W.net), null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'packet-journey-mang.json';
+    a.download = 'netjourney-mang.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -1022,13 +1076,13 @@ export function openWorkspace({ onRun, initialNet = null }) {
       const { text, skipped } = IO.exportConfigs(W.net, W.cli);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-      a.download = 'packet-journey-cau-hinh.txt';
+      a.download = 'netjourney-cau-hinh.txt';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       if (skipped.length) alert(`Đã xuất cấu hình. ${skipped.join(', ')}: hãng này chưa hỗ trợ dạng văn bản — dùng 📁 Lưu / Nạp… → ⬇ Xuất mạng (.json) để lưu cả mạng.`);
     } else if (v === 'imp') openCfgImport();
     else if (v === 'unl-exp') {
-      const nm = (W.libId && getLib().labs[W.libId]?.name) || 'Packet Journey lab';
+      const nm = (W.libId && getLib().labs[W.libId]?.name) || 'NetJourney lab';
       const xml = UNL.sandboxToUnl(W.net, (id) => IO.deviceConfig(W.net, W.cli, id), nm);
       download(xml, (nm.replace(/[^\p{L}\p{N}_-]+/gu, '-') || 'lab') + '.unl', 'application/xml');
       alert('Đã xuất .unl. Khi mở trong EVE-NG: image của từng node là tên phổ biến (vios, viosl2, vpcs…) — đổi cho khớp image có trên máy EVE-NG của bạn (Edit node → Image).');

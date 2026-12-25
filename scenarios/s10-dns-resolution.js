@@ -33,10 +33,10 @@ export function build() {
     viewBox: '0 0 1000 340',
     devices: [
       { id: 'cli', type: 'host', name: 'Client', x: 130, y: 180, lines: ['192.168.1.10'] },
-      { id: 'res', type: 'host', name: 'Resolver', x: 420, y: 180, color: '#2e7d5b', lines: ['192.168.1.53'] },
-      { id: 'root', type: 'host', name: 'Root', x: 820, y: 70, color: '#a0433a', lines: ['198.41.0.4'] },
-      { id: 'tld', type: 'host', name: 'TLD .com', x: 820, y: 180, color: '#a0433a', lines: ['192.5.6.30'] },
-      { id: 'auth', type: 'host', name: 'example.com', x: 820, y: 290, color: '#a0433a', lines: ['93.184.216.1'] },
+      { id: 'res', type: 'host', icon: 'server', name: 'Resolver', x: 420, y: 180, color: '#2e7d5b', lines: ['192.168.1.53'] },
+      { id: 'root', type: 'host', icon: 'server', name: 'Root', x: 820, y: 70, color: '#a0433a', lines: ['198.41.0.4'] },
+      { id: 'tld', type: 'host', icon: 'server', name: 'TLD .com', x: 820, y: 180, color: '#a0433a', lines: ['192.5.6.30'] },
+      { id: 'auth', type: 'host', icon: 'server', name: 'example.com', x: 820, y: 290, color: '#a0433a', lines: ['93.184.216.1'] },
     ],
     ports: false, // đường logic giữa các máy chủ DNS, không phải dây nối trực tiếp
     links: [

@@ -33,7 +33,7 @@ export default {
   /** fields: { type, code, identifier, seq, data: number[] } */
   build(fields) {
     const w = new BitWriter();
-    const data = fields.data ?? [];
+    const data = fields.data ?? [], frag = fields.type === ICMP_TYPE.DEST_UNREACHABLE && fields.code === 4;
     w.field(
       { name: 'icmp.type', nameVi: 'Type', rfc: 'RFC 792',
         descriptionVi: 'Loại bản tin. 8 = Echo Request (ping đi), 0 = Echo Reply (ping về).',
@@ -52,14 +52,14 @@ export default {
       () => w.writeUint(0, 2),
     );
     w.field(
-      { name: 'icmp.id', nameVi: 'Identifier', rfc: 'RFC 792',
-        descriptionVi: 'ID để khớp Request với Reply (thường là PID tiến trình ping).',
+      { name: 'icmp.id', nameVi: frag ? 'Unused' : 'Identifier', rfc: 'RFC 792',
+        descriptionVi: frag ? 'Không dùng với loại này, luôn bằng 0.' : 'ID để khớp Request với Reply (thường là PID tiến trình ping).',
         display: `0x${(fields.identifier ?? 0).toString(16).padStart(4, '0')} (${fields.identifier ?? 0})` },
       () => w.writeUint(fields.identifier ?? 0, 2),
     );
     w.field(
-      { name: 'icmp.seq', nameVi: 'Sequence', rfc: 'RFC 792',
-        descriptionVi: 'Số thứ tự gói ping, tăng dần mỗi lần gửi.', display: String(fields.seq ?? 0) },
+      { name: 'icmp.seq', nameVi: frag ? 'Next-Hop MTU' : 'Sequence', rfc: frag ? 'RFC 1191' : 'RFC 792',
+        descriptionVi: frag ? 'Cỡ gói IP lớn nhất chặng kế chở được. Máy gửi đọc số này để gửi gói nhỏ lại.' : 'Số thứ tự gói ping, tăng dần mỗi lần gửi.', display: String(fields.seq ?? 0) },
       () => w.writeUint(fields.seq ?? 0, 2),
     );
     if (data.length > 0) {

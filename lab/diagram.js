@@ -1054,7 +1054,7 @@ const NUM_FIELDS = ['sw', 'fs', 'op', 'radius', 'rackUnits', 'rackU', 'rackStart
 const cleanNums = (x) => { for (const k of NUM_FIELDS) { if (!(k in x)) continue; if (x[k] !== null && x[k] !== '' && Number.isFinite(+x[k])) x[k] = +x[k]; else delete x[k]; } };
 export function importJson(text) {
   const o = typeof text === 'string' ? JSON.parse(text) : text;
-  if (!o || o.format !== FORMAT || !Array.isArray(o.shapes) || !Array.isArray(o.edges)) throw new Error('File không phải sơ đồ Packet Journey');
+  if (!o || o.format !== FORMAT || !Array.isArray(o.shapes) || !Array.isArray(o.edges)) throw new Error('File không phải sơ đồ NetJourney');
   const shapes = o.shapes.filter((s) => s && Object.hasOwn(SHAPES, s.t) && typeof s.id === 'string' && SAFE_ID.test(s.id) && [s.x, s.y, s.w, s.h].every(Number.isFinite));
   const ids = new Set(shapes.map((s) => s.id));
   const edges = o.edges.filter((e) => e && SAFE_ID.test(e.id) && ids.has(e.a) && ids.has(e.b) && e.a !== e.b);

@@ -34,7 +34,7 @@ export function build() {
     devices: [
       { id: 'pc', type: 'host', name: 'PC1', x: 150, y: 150, color: '#2c5f8a', lines: ['192.168.1.10', '(private)'] },
       { id: 'r1', type: 'router', name: 'R1 (NAT)', x: 500, y: 150, lines: ['in 192.168.1.1', 'out 203.0.113.1'] },
-      { id: 'srv', type: 'host', name: '8.8.8.8', x: 850, y: 150, color: '#a0433a', lines: ['Internet'] },
+      { id: 'srv', type: 'host', icon: 'server', name: '8.8.8.8', x: 850, y: 150, color: '#a0433a', lines: ['Internet'] },
     ],
     links: [
       { id: 'lin', a: 'pc', b: 'r1', labelMid: 'inside (private)' },

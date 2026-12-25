@@ -27,17 +27,18 @@ function refHtml(sections) {
   }).join('');
 }
 
-export function openCheat() {
+/** o.tab ('ref'|'mine'), o.topic, o.q: mở sẵn đúng tab, chủ đề, chữ tìm (dùng khi tìm nhanh Ctrl+K ra một lệnh). */
+export function openCheat(o = {}) {
   document.querySelector('.modal-backdrop')?.remove();
   const back = document.createElement('div');
-  back.className = 'modal-backdrop cs-back';
+  back.className = 'modal-backdrop cs-back'; back.dataset.nav = 'btn-cheat';
   const modal = document.createElement('div');
   modal.className = 'modal cs-modal';
   back.appendChild(modal);
   const close = () => { back.remove(); document.removeEventListener('keydown', onEsc); };
   function onEsc(e) { if (e.key === 'Escape') close(); }
   const opt = load('cheat-opt', { topic: 'all', ex: true });
-  let tab = opt.tab === 'mine' ? 'mine' : 'ref';
+  let tab = (o.tab || opt.tab) === 'mine' ? 'mine' : 'ref';
   modal.innerHTML =
     `<div class="modal-h"><span>📋 Cheat sheet</span><button class="modal-x" aria-label="đóng">✕</button></div>` +
     `<div class="cs-bar"><button id="cs-tab-ref">📘 Tra cứu</button><button id="cs-tab-mine">✍️ Lệnh của tôi</button><select id="cs-topic"></select>` +
@@ -83,5 +84,6 @@ export function openCheat() {
   back.onclick = (e) => { if (e.target === back) close(); };
   document.addEventListener('keydown', onEsc);
   document.body.appendChild(back);
-  setTab(tab, opt.topic);
+  if (o.q) $('#cs-q').value = o.q;
+  setTab(tab, o.topic || opt.topic);
 }
