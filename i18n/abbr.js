@@ -59,7 +59,7 @@ export const ABBR = {
   IS: 'Intermediate System — IS-IS là giao thức link-state chạy thẳng trên lớp 2', SPF: 'Shortest Path First — thuật toán Dijkstra',
   DR: 'Designated Router — router đại diện trên mạng multi-access của OSPF', BDR: 'Backup DR — dự phòng cho DR',
   ABR: 'Area Border Router — router nối area khác với area 0', ASBR: 'AS Boundary Router — router đưa route ngoài vào OSPF',
-  NSSA: 'Not-So-Stubby Area — area stub vẫn nhận được route ngoài', LSDB: 'Link-State Database — bản đồ mạng OSPF',
+  NSSA: 'Not-So-Stubby Area — area stub nhưng router bên trong vẫn đưa được route ngoài vào (LSA type 7)', LSDB: 'Link-State Database — bản đồ mạng OSPF',
   DBD: 'Database Description — gói OSPF tóm tắt LSDB', LSR: 'Link-State Request — gói OSPF xin LSA còn thiếu, hoặc router chuyển nhãn MPLS', LSU: 'Link-State Update — gói OSPF mang LSA',
   OSPFv3: 'OSPF phiên bản 3 — chạy cho IPv6', IA: 'Inter Area — route OSPF từ area khác', EX: 'External — route EIGRP từ ngoài vào',
   IBGP: 'Internal BGP — BGP giữa các router cùng AS', MED: 'Multi-Exit Discriminator — gợi ý cho AS hàng xóm nên vào qua lối nào',
@@ -133,7 +133,7 @@ export const ABBR = {
   // Trung tâm dữ liệu
   ACI: 'Application Centric Infrastructure — fabric trung tâm dữ liệu của Cisco', APIC: 'Application Policy Infrastructure Controller — bộ điều khiển ACI',
   EPG: 'Endpoint Group — nhóm máy cùng chính sách trong ACI', AAEP: 'Attachable Access Entity Profile — gắn VLAN pool vào cổng trong ACI',
-  UCS: 'Unified Computing System — máy chủ phiến của Cisco', FC: 'Fibre Channel — mạng lưu trữ SAN', FLOGI: 'Fabric Login — thiết bị đăng nhập vào fabric FC',
+  UCS: 'Unified Computing System — máy chủ blade và rack của Cisco', FC: 'Fibre Channel — mạng lưu trữ SAN', FLOGI: 'Fabric Login — thiết bị đăng nhập vào fabric FC',
   FCID: 'Fibre Channel ID — địa chỉ trong fabric FC', NPV: 'N-Port Virtualization — switch chạy như máy để đỡ số domain FC', NPIV: 'N-Port ID Virtualization — một cổng mang nhiều địa chỉ FC',
   ISSU: 'In-Service Software Upgrade — nâng cấp không ngắt dịch vụ', EPLD: 'Electronic Programmable Logic Device — firmware phần cứng',
   // Tự động hoá, SDN, cloud
@@ -144,8 +144,8 @@ export const ABBR = {
   EEM: 'Embedded Event Manager — router tự chạy lệnh khi có sự kiện', AI: 'Artificial Intelligence — trí tuệ nhân tạo', MCP: 'Model Context Protocol — cách chuẩn cho AI agent gọi công cụ',
   OMP: 'Overlay Management Protocol — giao thức điều khiển của SD-WAN', TLOC: 'Transport Locator — điểm cuối đường hầm SD-WAN', AAR: 'Application-Aware Routing — chọn đường theo SLA của ứng dụng',
   SDCI: 'Software-Defined Cloud Interconnect — dịch vụ kết nối cloud qua hãng trung gian', AWS: 'Amazon Web Services', VGW: 'Virtual Private Gateway của AWS', TGW: 'Transit Gateway của AWS',
-  HA: 'High Availability — sẵn sàng cao, có dự phòng', XSRF: 'Cross-Site Request Forgery — token chống giả mạo yêu cầu', SCIM: 'System for Cross-domain Identity Management — đồng bộ tài khoản người dùng',
-  CSS: 'Cisco Spaces hoặc Cascading Style Sheets, tuỳ ngữ cảnh',
+  HA: 'High Availability — sẵn sàng cao, có dự phòng', XSRF: 'Cross-Site Request Forgery — tấn công giả mạo yêu cầu; X-XSRF-TOKEN là mã chống lại nó', SCIM: 'System for Cross-domain Identity Management — đồng bộ tài khoản người dùng',
+  CSS: 'Calling Search Space — danh sách partition mà máy được phép gọi tới (CUCM), hoặc Cascading Style Sheets (web)',
   // Quản trị
   ITIL: 'Bộ thực hành quản lý dịch vụ CNTT', FCAPS: 'Fault, Configuration, Accounting, Performance, Security — 5 mảng quản lý mạng',
   TMN: 'Telecommunications Management Network — mô hình quản lý mạng viễn thông của ITU', ITU: 'International Telecommunication Union — Liên minh Viễn thông Quốc tế',

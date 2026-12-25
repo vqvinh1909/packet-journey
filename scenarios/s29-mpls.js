@@ -78,7 +78,7 @@ export function build() {
     changedFields: diffFields(pushed.tree, swapped.tree),
     overlay: { links: { l3: { cls: 'trunk', label: 'label 17' } } },
     explanationVi: 'Router P KHÔNG tra bảng IP. Nó tra LFIB theo nhãn 16 → đổi (swap) thành 17, giảm MPLS TTL 255→254, chuyển ra cổng kế. ' +
-      'Đây là lý do MPLS nhanh: tra nhãn cố định thay vì longest-prefix match trên IP.', lesson: LESSON });
+      'Ngày trước tra nhãn nhanh hơn longest-prefix match trên IP; phần cứng ngày nay tra IP cũng nhanh như vậy. MPLS còn được dùng vì VPN, kỹ thuật lưu lượng, và vì lõi không cần biết route của khách.', lesson: LESSON });
   sim.capture(swapped, 'MPLS label 17 (P → PE2)');
   sim.emit({ kind: 'transit', fromDevice: 'p', toDevice: 'pe2', side: 'forward', activeLayer: 2.5,
     titleVi: 'Gói (nhãn 17) tới PE2', packet: swapped,

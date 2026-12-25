@@ -67,7 +67,7 @@ export function build() {
   sim.emit({ kind: 'transit', fromDevice: 'net', toDevice: 'hub', side: 'forward', activeLayer: 3.5,
     titleVi: 'Hub ghi lại ánh xạ, kể cả khi spoke đổi IP', packet: r2, tables: cache('Hub', [[S1.tun, S1.nbma, 'dynamic'], [S2.tun, S2.nbma, 'dynamic']]),
     overlay: { links: { l3: { cls: 'trunk', label: 'NHRP Register' } } },
-    explanationVi: 'Spoke2 đăng ký theo cách tương tự. Tunnel key 100 trong GRE phải khớp hai đầu. Một lỗi hay gặp là sai network-id hoặc authentication trong NHRP nên không đăng ký được.', lesson: LESSON });
+    explanationVi: 'Spoke2 đăng ký theo cách tương tự. Tunnel key 100 trong GRE phải khớp hai đầu. Lỗi hay gặp làm spoke không đăng ký được: lệch tunnel key hoặc lệch authentication của NHRP. Còn network-id chỉ có nghĩa trong từng router: thiếu lệnh này thì NHRP không chạy, nhưng hai đầu khác số vẫn được (nên đặt giống nhau cho dễ quản lý).', lesson: LESSON });
 
   const d1 = data(NET, S1, S1.nbma, HUB.nbma);
   sim.capture(d1, 'Gói đầu tiên: Spoke1 → Hub');

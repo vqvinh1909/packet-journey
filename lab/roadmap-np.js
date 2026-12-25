@@ -222,7 +222,7 @@ export const NP_STAGES = [
         'Băng 2.4 GHz chỉ có 1, 6, 11 không chồng lấn. 5 GHz và 6 GHz nhiều kênh hơn. Kênh và công suất dùng được đổi theo quốc gia, nên chọn đúng regulatory domain. RRM tự chọn kênh (DCA) và công suất (TPC).',
         'OFDM chia kênh thành nhiều sóng mang, OFDMA chia sóng mang cho nhiều máy cùng lúc. QAM càng cao càng nhanh nhưng càng cần SNR tốt. Kênh rộng 20, 40, 80, 160 MHz cho nhanh hơn nhưng ít kênh và dễ nhiễu hơn.',
         'MIMO gửi nhiều luồng trong không gian, MU-MIMO gửi cho nhiều máy cùng lúc, MLO của Wi-Fi 7 dùng nhiều băng trên cùng một kết nối. Topology: BSS là một AP, ESS là nhiều AP cùng SSID, IBSS không có AP, ngoài ra có mesh và WGB.',
-        'Ba loại khung: quản lý (beacon, probe, authentication, association), điều khiển (RTS, CTS, ACK), dữ liệu. Trình tự vào mạng: probe, authentication mở, association, rồi mới tới xác thực 802.1X hoặc PSK.',
+        'Ba loại khung: quản lý (beacon, probe, authentication, association), điều khiển (RTS, CTS, ACK), dữ liệu. Trình tự vào mạng: probe, authentication mở, association, rồi mới tới xác thực 802.1X hoặc PSK. Riêng WPA3-SAE kiểm tra mật khẩu ngay ở bước authentication.',
       ], [], [], DWL(5, 6, 7, 8, 9)),
       T('3.1–3.3', 'Kiến trúc và đấu nối', [
         'Local: AP dựng hầm CAPWAP về WLC (UDP 5246 điều khiển, 5247 dữ liệu). Fabric: dữ liệu vào thẳng SD-Access bằng VXLAN, xem kịch bản s36. Mesh: AP nối nhau bằng sóng. Cloud: quản lý qua dashboard Meraki, dữ liệu không đi về cloud.',
@@ -232,12 +232,12 @@ export const NP_STAGES = [
       T('4.1–4.5', 'Vận hành: AP join, chế độ AP, WLAN', [
         'Catalyst 9800 dùng ba tag gán cho AP: policy tag ghép WLAN với policy profile, site tag quy định AP join profile và local hay Flex, RF tag chọn hồ sơ RF. Khác với AireOS gom mọi thứ trong WLAN.',
         'AP tìm WLC qua broadcast cùng subnet, WLC đã lưu, DHCP option 43, DNS tên CISCO-CAPWAP-CONTROLLER. Sau đó DTLS, join, tải image nếu lệch phiên bản. Hỏng join thường do lệch giờ, chứng chỉ hoặc thiếu đường tới WLC.',
-        'Chế độ AP: Local, FlexConnect, Monitor, Sniffer, Rogue Detector, Bridge cho mesh. Monitor không phục vụ máy, chỉ quét.',
+        'Chế độ AP: Local, FlexConnect, Monitor, Sniffer, Bridge cho mesh. Rogue Detector chỉ có ở AP đời cũ (Wave 1). Monitor không phục vụ máy, chỉ quét.',
         'Tạo WLAN và thử PSK ở lab W01. Quy tắc cho máy có thể đặt ở nhiều nơi: WLC, dashboard, Catalyst Center, ISE, Spaces, MDM. Nên giữ một nơi quyết định chính sách để dễ tra lỗi.',
       ], [], [], DWL(13, 14, 15, 16, 17)),
       T('5.1–5.5', 'Kết nối máy khách', [
         'Bên ngoài WLC: 802.1X với RADIUS hoặc ISE, phương thức EAP như PEAP và EAP-TLS. Làm lab W03. Máy chủ RADIUS phải khai WLC là client với đúng secret.',
-        'Trên WLC: PSK, WPA2, WPA3-SAE, web authentication nội bộ, local EAP khi không có RADIUS. WPA3 ở 6 GHz là bắt buộc, kèm PMF.',
+        'Trên WLC: PSK, WPA2, WPA3-SAE, web authentication nội bộ, local EAP khi không có RADIUS. Băng 6 GHz chỉ nhận WPA3 hoặc Enhanced Open (OWE cho mạng không mật khẩu), luôn kèm PMF.',
         'Trên máy khách: Windows, macOS, iOS, Android đều có hồ sơ riêng, tin CA và kiểm tra tên server khi dùng 802.1X. Với số lượng lớn, phát hồ sơ bằng MDM.',
         'Roaming: 802.11r rút ngắn đổi khoá, 802.11k gợi ý AP lân cận, 802.11v gợi ý chuyển AP. Khác VLAN giữa hai WLC thì lưu lượng đi qua hầm mobility.',
         'Khách: VLAN riêng, cô lập máy với nhau, giới hạn băng thông, làm ở lab W02. Khách qua cổng ISE là CWA, cổng trên WLC là LWA. Anchor WLC đưa lưu lượng khách về DMZ.',
@@ -395,7 +395,7 @@ export const NP_STAGES = [
     id: 'scor', name: 'CCNP Security SCOR 350-701 v2.0 (không tính tiến độ CCNA)', weight: 0, optional: true,
     topics: [
       T('1.1–1.4', 'Mối đe doạ và lỗ hổng', [
-        'Phân biệt: virus cần vật chủ, trojan giả làm phần mềm tốt, rootkit giấu mình ở mức hệ thống, DoS làm cạn tài nguyên, MITM nghe lén giữa đường. PQC là nguy cơ dữ liệu mã hoá bị lưu lại rồi giải khi có máy tính lượng tử. AI vừa hỗ trợ tấn công vừa là mục tiêu.',
+        'Phân biệt: virus cần vật chủ, trojan giả làm phần mềm tốt, rootkit giấu mình ở mức hệ thống, DoS làm cạn tài nguyên, MITM nghe lén giữa đường. Nguy cơ lượng tử: kẻ xấu lưu dữ liệu mã hoá hôm nay để giải khi có máy tính lượng tử. PQC là nhóm thuật toán mã hoá chống được việc đó. AI vừa hỗ trợ tấn công vừa là mục tiêu.',
         'Lỗi phần mềm hay gặp: buffer overflow, SQL injection, XSS, CSRF, path traversal, mật khẩu cứng. OWASP Top 10 là danh sách rủi ro web. CVE là mã lỗ hổng, CVSS chấm 0–10. Ưu tiên vá theo CVSS, mức lộ ra ngoài và việc đã có khai thác thật chưa.',
         'Mô hình AI/LLM: prompt injection, lộ system prompt, điểm yếu trong vector embedding, chuỗi cung ứng mô hình. Không tin dữ liệu đưa vào và cấp quyền tối thiểu cho công cụ.',
         'Chống lừa đảo: lọc email, SPF, DKIM, DMARC, MFA chống phishing, đào tạo người dùng, tạo quy trình xác minh yêu cầu chuyển tiền.',
@@ -439,7 +439,7 @@ export const NP_STAGES = [
       T('5.1–5.7', 'Endpoint và email', [
         'EPP chặn trước khi chạy, EDR ghi lại hành vi để phát hiện và phản ứng sau. MDM quản lý cấu hình, ứng dụng. Posture kiểm tra vá lỗi, mã hoá ổ đĩa, antivirus trước khi cho vào mạng.',
         'Secure Client là phần mềm trên máy gồm VPN và các module. Malware Analytics chạy file trong sandbox. Secure Endpoint dùng danh sách chặn, outbreak control, và theo dõi lại khi file đổi kết luận.',
-        'Đọc sự kiện phát hiện: máy nào, file, hash, tiến trình cha, đã cách ly chưa. Sau đó tìm hash đó ở các máy khác. Security Email Threat Defense quét thư bằng API hoặc journal, không đổi MX.',
+        'Đọc sự kiện phát hiện: máy nào, file, hash, tiến trình cha, đã cách ly chưa. Sau đó tìm hash đó ở các máy khác. Secure Email Threat Defense quét thư bằng API hoặc journal, không đổi MX.',
       ], [], [], DSC(31, 32, 33, 34, 35, 36, 37)),
       T('6.1–6.4', 'Truy cập mạng với ISE', [
         '802.1X có ba vai: supplicant, authenticator (switch, WLC), server (ISE). MAB dùng MAC làm danh tính cho máy không có supplicant, nên kết hợp profiling vì MAC dễ giả.',

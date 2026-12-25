@@ -70,6 +70,7 @@ export function rebuild(d) {
   };
   const svc = (names) => (names.includes('any') ? 'any' : names.flatMap((n) => (GUI_SVC[n] && GUI_SVC[n] !== 'any' ? GUI_SVC[n] : C.svcs[n] ? [C.svcs[n]] : [])));
   d.fw.ruleWord = V.ruleWord;
+  d.fw.preNatDst = d.os === 'sophos'; // SFOS: đích của rule là IP trước NAT, zone đích là zone sau NAT
   d.fw.implicitWord = V.implicit;
   d.fw.rules = C.rules.map((r) => ({ name: r.name, disabled: !!r.disabled, from: r.from, to: r.to, src: spec(r.src), dst: spec(r.dst), svc: svc(r.svc), action: r.action === 'accept' ? 'accept' : 'drop', nat: r.nat === 'masq' }));
   // NAT nguồn: rule NAT riêng; pfSense "Automatic outbound NAT" = mọi mạng nội bộ ra WAN tự NAT

@@ -77,7 +77,7 @@ export function build() {
   sim.emit({ kind: 'process', atDevice: 'v2', side: 'decap', activeLayer: 2,
     titleVi: 'VTEP2 GỠ GÓI: bóc VXLAN, lấy lại khung gốc', packet: f1,
     overlay: { links: { l3: { cls: 'forwarding', label: 'khung gốc' } } },
-    explanationVi: 'VTEP2 thấy UDP 4789 → gỡ IP ngoài + UDP + VXLAN, lấy lại đúng khung Ethernet ban đầu, rồi giao vào cổng thuộc VNI 5000.', lesson: LESSON });
+    explanationVi: 'VTEP2 thấy UDP 4789 → gỡ IP ngoài + UDP + VXLAN, lấy lại đúng khung Ethernet ban đầu, rồi giao vào cổng thuộc VNI 5000. Lớp bọc thêm khoảng 50 byte, nên MTU của underlay phải từ 1550 trở lên; quên bước này thì ping nhỏ vẫn qua mà gói lớn bị mất.', lesson: LESSON });
   sim.capture(f1, 'Khung gốc (VTEP2 → Host-B)');
   sim.emit({ kind: 'transit', fromDevice: 'v2', toDevice: 'hb', side: 'decap', activeLayer: 2,
     titleVi: '✓ Host-B nhận khung — như cùng một switch', packet: f1,

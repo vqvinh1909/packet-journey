@@ -131,7 +131,7 @@ export const CCNP_LABS = [
       { text: 'Giả lập ISP1 hỏng phía xa: R1 tự chuyển sang ISP2 và vẫn tới 8.8.8.8', verify: 'shutdown Gi0/1 trên ISP1, rồi ping 8.8.8.8', check: (a) => { const n2 = N.cloneNet(a.net); n2.devices.i1.ifaces['g0/1'].shutdown = true; const c = N.makeCtx(n2); return N.lookup(c, 'r1', '8.8.8.8')?.nextHop === '203.0.113.1' && N.sendPacket(n2, { src: 'r1', dst: '8.8.8.8' }).ok; } },
       quiz('Không có track thì khi ISP1 hỏng phía xa, default route chính thế nào?', ['Vẫn nằm trong bảng route vì next-hop kế bên vẫn tới được, lưu lượng mất', 'Tự biến mất', 'Chuyển sang ISP2 sau 3 phút', 'Router báo lỗi'], 0, 'Route tĩnh chỉ phụ thuộc cổng ra và next-hop. Track mới cho biết đích xa có tới được không.'),
     ],
-    hints: ['ip sla 1, icmp-echo 8.8.8.8, rồi ip sla schedule 1 life forever start-time now', 'track 1 ip sla 1 reachability', 'ip route 0.0.0.0 0.0.0.0 198.51.100.1 track 1'],
+    hints: ['ip sla 1, icmp-echo 8.8.8.8, rồi ip sla schedule 1 life forever start-time now', 'track 1 ip sla 1 reachability', 'ip route 0.0.0.0 0.0.0.0 198.51.100.1 track 1', 'Trên router thật có một bẫy: sau khi chuyển sang ISP2, gói dò cũng đi qua ISP2, lại thành công, route chính quay về rồi hỏng tiếp (chập chờn). Hãy ghim gói dò vào ISP1: chọn một IP dành riêng để dò, thêm route /32 tới IP đó qua 198.51.100.1. Lab luôn cho gói dò đi ISP1 nên không gặp.'],
     solution: [['r1', cfg('ip sla 1', 'icmp-echo 8.8.8.8', 'frequency 5', 'exit', 'ip sla schedule 1 life forever start-time now', 'track 1 ip sla 1 reachability', 'exit', 'ip route 0.0.0.0 0.0.0.0 198.51.100.1 track 1', 'ip route 0.0.0.0 0.0.0.0 203.0.113.1 10')]],
   },
   {
@@ -143,15 +143,15 @@ export const CCNP_LABS = [
     tasks: [
       { text: 'R1 mở NETCONF cổng 830 và RESTCONF qua HTTPS', verify: 'show netconf-yang status ; nc -zv 10.0.0.1 830', check: (a) => a.tcp('l', '10.0.0.1', 830).ok && a.tcp('l', '10.0.0.1', 443).ok && a.d('r1').restconf },
       { text: 'curl đọc interfaces trả 200 và có Gi0/0, mật khẩu sai trả 401', verify: 'curl -k -u admin:Cisco123 https://10.0.0.1/restconf/data/ietf-interfaces:interfaces', check: (a) => has(a, 'l', 'curl -k -u admin:Cisco123 https://10.0.0.1/restconf/data/ietf-interfaces:interfaces', /200 OK[\s\S]*GigabitEthernet0\/0/) && has(a, 'l', 'curl -k -u admin:sai https://10.0.0.1/restconf/data/ietf-interfaces:interfaces', /401 Unauthorized/) },
-      { text: 'Loopback5 có IP 10.5.5.5 trên R1, tạo qua RESTCONF', verify: 'curl -k -u admin:Cisco123 -X PUT -d @lo5.json https://10.0.0.1/restconf/data/ietf-interfaces:interfaces/interface=Loopback5', check: (a) => a.d('r1').ifaces.lo5?.ip === '10.5.5.5' },
+      { text: 'Loopback5 có IP 10.5.5.5 trên R1, tạo qua RESTCONF', verify: 'curl -k -u admin:Cisco123 -X PUT -H "Content-Type: application/yang-data+json" -d @lo5.json https://10.0.0.1/restconf/data/ietf-interfaces:interfaces/interface=Loopback5', check: (a) => a.d('r1').ifaces.lo5?.ip === '10.5.5.5' },
       quiz('RESTCONF PUT tạo mới thành công trả mã nào, sai JSON trả mã nào?', ['201 và 400', '200 và 500', '204 và 404', '301 và 403'], 0, '201 Created, 204 khi sửa cái đã có, 400 Bad Request khi nội dung sai, 401 sai xác thực, 404 đường dẫn YANG không có.'),
       quiz('Chuỗi nào là JSON hợp lệ?', ['{"mtu": 1500, "up": true}', "{'mtu': 1500}", '{mtu: 1500}', '{"mtu": 1500,}'], 0, 'JSON bắt buộc nháy kép, không có dấu phẩy thừa ở cuối. Kiểm tra bằng python3 -m json.tool file.'),
       quiz('YANG đóng vai trò gì?', ['Ngôn ngữ mô tả mô hình dữ liệu cấu hình và trạng thái', 'Giao thức vận chuyển như SSH', 'Định dạng mã hóa như XML', 'Một loại mã hóa mật khẩu'], 0, 'YANG là mô hình. NETCONF, RESTCONF là giao thức. XML, JSON là cách mã hóa.'),
     ],
-    hints: ['username admin privilege 15 secret Cisco123', 'echo \'{"ietf-interfaces:interface":{"name":"Loopback5","ietf-ip:ipv4":{"address":[{"ip":"10.5.5.5","netmask":"255.255.255.255"}]}}}\' > lo5.json', 'python3 -m json.tool lo5.json để kiểm tra cú pháp'],
+    hints: ['username admin privilege 15 secret Cisco123', 'echo \'{"ietf-interfaces:interface":{"name":"Loopback5","type":"iana-if-type:softwareLoopback","ietf-ip:ipv4":{"address":[{"ip":"10.5.5.5","netmask":"255.255.255.255"}]}}}\' > lo5.json', 'python3 -m json.tool lo5.json để kiểm tra cú pháp. Router thật đòi có type trong JSON và header Content-Type như lệnh ở phần kiểm tra, thiếu thì trả lỗi 4xx'],
     solution: [
       ['r1', cfg('username admin privilege 15 secret Cisco123', 'ip http secure-server', 'netconf-yang', 'restconf')],
-      ['l', ['echo \'{"ietf-interfaces:interface":{"name":"Loopback5","ietf-ip:ipv4":{"address":[{"ip":"10.5.5.5","netmask":"255.255.255.255"}]}}}\' > lo5.json', 'python3 -m json.tool lo5.json', 'curl -k -u admin:Cisco123 -X PUT -d @lo5.json https://10.0.0.1/restconf/data/ietf-interfaces:interfaces/interface=Loopback5']],
+      ['l', ['echo \'{"ietf-interfaces:interface":{"name":"Loopback5","type":"iana-if-type:softwareLoopback","ietf-ip:ipv4":{"address":[{"ip":"10.5.5.5","netmask":"255.255.255.255"}]}}}\' > lo5.json', 'python3 -m json.tool lo5.json', 'curl -k -u admin:Cisco123 -X PUT -H "Content-Type: application/yang-data+json" -d @lo5.json https://10.0.0.1/restconf/data/ietf-interfaces:interfaces/interface=Loopback5']],
     ],
   },
   {
@@ -285,7 +285,7 @@ export const CCNP_LABS = [
       quiz('Area stub thiếu cờ ở một đầu thì sao?', ['Hello mang cờ E khác nhau nên không thành láng giềng', 'Vẫn FULL', 'Chỉ mất default', 'Router tự đổi'], 0, 'Mọi router trong area phải cùng khai stub hoặc nssa.'),
       quiz('Router nào cần no-summary?', ['Chỉ ABR', 'Mọi router', 'ASBR', 'Router nội vùng'], 0, 'ABR quyết định không gửi Type 3 vào area.'),
     ],
-    hints: ['R2: area 1 stub no-summary, R3: area 1 stub', 'R2 và R4: area 2 nssa', 'R4: redistribute connected subnets route-map chỉ lấy 192.0.2.0/24'],
+    hints: ['R2: area 1 stub no-summary, R3: area 1 stub', 'R2 và R4: area 2 nssa. ABR không tự gửi default vào NSSA, nên R4 không tới được 198.51.100.0/24; mạng thật cần thì thêm default-information-originate vào lệnh nssa trên R2', 'R4: redistribute connected subnets route-map chỉ lấy 192.0.2.0/24'],
     solution: [
       ['r2', cfg('router ospf 1', 'area 1 stub no-summary', 'area 2 nssa')],
       ['r3', cfg('router ospf 1', 'area 1 stub')],
@@ -364,7 +364,7 @@ export const CCNP_LABS = [
     hints: ['ip summary-address eigrp 100 10.9.0.0 255.255.0.0 trên g0/0 và g0/1 của R4', 'router eigrp 100, variance 2'],
     solution: [
       ['r4', cfg('interface g0/0', 'ip summary-address eigrp 100 10.9.0.0 255.255.0.0', 'interface g0/1', 'ip summary-address eigrp 100 10.9.0.0 255.255.0.0')],
-      ['r1', cfg('router eigrp 100', 'variance 20')],
+      ['r1', cfg('router eigrp 100', 'variance 2')],
     ],
   },
   {
@@ -397,19 +397,19 @@ export const CCNP_LABS = [
       ['c1', cfg('hostname C1', ...ifc('g0/0', '10.0.1.1 255.255.255.0'), ...lo(0, '1.1.1.1 255.255.255.255'), ...ospf('1.1.1.1', '0.0.0.0 255.255.255.255 area 0'), 'router bgp 65000', 'neighbor 3.3.3.3 remote-as 65000', 'neighbor 3.3.3.3 update-source loopback0')],
       ['rr', cfg('hostname RR', ...ifc('g0/0', '10.0.1.3 255.255.255.0'), ...ifc('g0/1', '10.0.2.3 255.255.255.0'), ...lo(0, '3.3.3.3 255.255.255.255'), ...ospf('3.3.3.3', '0.0.0.0 255.255.255.255 area 0'), 'router bgp 65000')],
       ['c2', cfg('hostname C2', ...ifc('g0/0', '10.0.2.2 255.255.255.0'), ...ifc('g0/1', '10.0.3.2 255.255.255.0'), ...lo(0, '2.2.2.2 255.255.255.255'), ...ospf('2.2.2.2', '10.0.2.0 0.0.0.255 area 0', '2.2.2.2 0.0.0.0 area 0'), 'ip route 9.9.9.9 255.255.255.255 10.0.3.9', 'router bgp 65000', 'neighbor 3.3.3.3 remote-as 65000', 'neighbor 3.3.3.3 update-source loopback0', 'neighbor 3.3.3.3 next-hop-self')],
-      ['ext', cfg('hostname EXT', ...ifc('g0/0', '10.0.3.9 255.255.255.0'), ...lo(0, '9.9.9.9 255.255.255.255'), ...lo(1, '8.8.8.1 255.255.255.0'), 'ip route 0.0.0.0 0.0.0.0 10.0.3.2', 'router bgp 65535', 'neighbor 2.2.2.2 remote-as 65000', 'neighbor 2.2.2.2 update-source loopback0', 'neighbor 2.2.2.2 ebgp-multihop 2', 'neighbor 2.2.2.2 password BGP123', 'network 8.8.8.0 mask 255.255.255.0')],
+      ['ext', cfg('hostname EXT', ...ifc('g0/0', '10.0.3.9 255.255.255.0'), ...lo(0, '9.9.9.9 255.255.255.255'), ...lo(1, '8.8.8.1 255.255.255.0'), 'ip route 0.0.0.0 0.0.0.0 10.0.3.2', 'router bgp 65100', 'neighbor 2.2.2.2 remote-as 65000', 'neighbor 2.2.2.2 update-source loopback0', 'neighbor 2.2.2.2 ebgp-multihop 2', 'neighbor 2.2.2.2 password BGP123', 'network 8.8.8.0 mask 255.255.255.0')],
     ],
     tasks: [
       { text: 'RR dùng peer-group IBGP, hai client là thành viên và là route-reflector-client', verify: 'show ip bgp peer-group ; show ip bgp neighbors 1.1.1.1', check: (a) => { const b = a.d('rr').bgp; return b.groups?.IBGP?.rrClient && b.neighbors['1.1.1.1']?.group === 'IBGP' && b.neighbors['2.2.2.2']?.group === 'IBGP' && a.bgpUp('rr', '1.1.1.1') && a.bgpUp('rr', '2.2.2.2'); } },
       { text: 'Phiên eBGP C2 tới 9.9.9.9 Established, dùng multihop và mật khẩu', verify: 'show ip bgp summary', check: (a) => a.bgpUp('c2', '9.9.9.9') && !!a.d('c2').bgp.neighbors['9.9.9.9'].multihop && !!a.d('c2').bgp.neighbors['9.9.9.9'].password },
       { text: 'C1 học 8.8.8.0/24 qua RR và ping được 8.8.8.1', verify: 'show ip bgp ; ping 8.8.8.1', check: (a) => code(a, 'c1', '8.8.8.0/24') === 'B' && a.ping('c1', '8.8.8.1') },
       quiz('Route reflector giải quyết vấn đề gì?', ['Tránh full-mesh iBGP, n(n-1)/2 phiên', 'Thay eBGP', 'Tăng băng thông', 'Đổi AS'], 0, 'RR giữ nguyên next-hop, thêm originator-id và cluster-list để chống lặp.'),
-      quiz('AS 4 byte 65536 viết dạng asdot thế nào?', ['1.0', '0.65536', '65536.0', '2.1'], 0, 'Asdot: phần cao chấm phần thấp. AS riêng 2 byte là 64512 đến 65534.'),
+      quiz('AS 4 byte 65536 viết dạng asdot thế nào?', ['1.0', '0.65536', '65536.0', '2.1'], 0, 'Asdot: phần cao chấm phần thấp. AS riêng 2 byte là 64512 đến 65534, còn 65535 được giữ lại, không dùng.'),
     ],
-    hints: ['neighbor IBGP peer-group, neighbor IBGP remote-as 65000, neighbor IBGP update-source loopback0, neighbor IBGP route-reflector-client', 'neighbor 1.1.1.1 peer-group IBGP', 'C2: neighbor 9.9.9.9 remote-as 65535, ebgp-multihop 2, update-source loopback0, password BGP123'],
+    hints: ['neighbor IBGP peer-group, neighbor IBGP remote-as 65000, neighbor IBGP update-source loopback0, neighbor IBGP route-reflector-client', 'neighbor 1.1.1.1 peer-group IBGP', 'C2: neighbor 9.9.9.9 remote-as 65100, ebgp-multihop 2, update-source loopback0, password BGP123'],
     solution: [
       ['rr', cfg('router bgp 65000', 'neighbor IBGP peer-group', 'neighbor IBGP remote-as 65000', 'neighbor IBGP update-source loopback0', 'neighbor IBGP route-reflector-client', 'neighbor 1.1.1.1 peer-group IBGP', 'neighbor 2.2.2.2 peer-group IBGP')],
-      ['c2', cfg('router bgp 65000', 'neighbor 9.9.9.9 remote-as 65535', 'neighbor 9.9.9.9 update-source loopback0', 'neighbor 9.9.9.9 ebgp-multihop 2', 'neighbor 9.9.9.9 password BGP123')],
+      ['c2', cfg('router bgp 65000', 'neighbor 9.9.9.9 remote-as 65100', 'neighbor 9.9.9.9 update-source loopback0', 'neighbor 9.9.9.9 ebgp-multihop 2', 'neighbor 9.9.9.9 password BGP123')],
     ],
   },
   {
@@ -465,7 +465,7 @@ export const CCNP_LABS = [
   {
     id: 'R11', group: 'np', lesson: 'ENARSI 4.4, 3.2 — DHCPv6', level: 2, kind: 'config', topics: ['IPv6'],
     title: 'DHCPv6: máy chủ, relay, và lọc lưu lượng IPv6',
-    story: 'R1 là máy chủ DHCPv6 cho hai router client: R2 cùng link và R3 ở sau relay R2. Tạo pool cấp 2001:DB8:10::/64 và 2001:DB8:20::/64, dùng ipv6 dhcp relay destination trên R2. Sau đó lọc Telnet IPv6 đi vào R1 bằng ipv6 traffic-filter.',
+    story: 'R1 là máy chủ DHCPv6 cho hai router client: R2 cùng link và R3 ở sau relay R2. Tạo pool P1 cấp 2001:DB8:10::/64 và P2 cấp 2001:DB8:20::/64. Một cổng của R1 phục vụ cả hai mạng nên dùng ipv6 dhcp server automatic: R1 tự chọn pool theo mạng của người hỏi. Trên R2 dùng ipv6 dhcp relay destination. Sau đó lọc Telnet IPv6 đi vào R1 bằng ipv6 traffic-filter.',
     build: () => makeNet([router('r1', 'R1', 120, 200, ['g0/0']), router('r2', 'R2', 400, 200, ['g0/0', 'g0/1']), router('r3', 'R3', 680, 200, ['g0/0'])], [['r1', 'g0/0', 'r2', 'g0/0'], ['r2', 'g0/1', 'r3', 'g0/0']]),
     init: [
       ['r1', cfg('hostname R1', 'ipv6 unicast-routing', 'interface g0/0', 'ipv6 address 2001:DB8:10::1/64', 'no shutdown')],
@@ -473,15 +473,15 @@ export const CCNP_LABS = [
       ['r3', cfg('hostname R3', 'ipv6 unicast-routing', 'interface g0/0', 'no shutdown')],
     ],
     tasks: [
-      { text: 'R1 có pool cho 2001:DB8:10::/64, phục vụ trên Gi0/0', verify: 'show ipv6 dhcp pool', check: (a) => Object.values(a.d('r1').dhcp6?.pools || {}).some((p) => p.addr?.prefix === 64) && !!a.d('r1').ifaces['g0/0'].dhcp6Server },
-      { text: 'R2 Gi0/0 và R3 Gi0/0 nhận được địa chỉ, R3 nhận qua relay trên R2', verify: 'show ipv6 interface brief ; show ipv6 dhcp binding', check: (a) => a.d('r2').ifaces['g0/0'].ipv6?.some((x) => x.dhcp) && a.d('r3').ifaces['g0/0'].ipv6?.some((x) => x.dhcp) && !!a.d('r2').ifaces['g0/1'].dhcp6Relay && a.d('r1').dhcp6.bindings.some((b) => b.client === 'R3' && b.via === 'relay') },
+      { text: 'R1 có pool cho 2001:DB8:10::/64 và 2001:DB8:20::/64, phục vụ trên Gi0/0', verify: 'show ipv6 dhcp pool', check: (a) => ['2001:db8:10::', '2001:db8:20::'].every((n) => Object.values(a.d('r1').dhcp6?.pools || {}).some((p) => p.addr?.prefix === 64 && p.addr.ip.toLowerCase() === n)) && !!a.d('r1').ifaces['g0/0'].dhcp6Server },
+      { text: 'R2 Gi0/0 nhận địa chỉ 2001:DB8:10::, R3 Gi0/0 nhận 2001:DB8:20:: qua relay trên R2', verify: 'show ipv6 interface brief ; show ipv6 dhcp binding', check: (a) => a.d('r2').ifaces['g0/0'].ipv6?.some((x) => x.dhcp) && a.d('r3').ifaces['g0/0'].ipv6?.some((x) => x.dhcp && /^2001:db8:20:/i.test(x.ip)) && !!a.d('r2').ifaces['g0/1'].dhcp6Relay && a.d('r1').dhcp6.bindings.some((b) => b.client === 'R3' && b.via === 'relay') },
       { text: 'R1 áp ipv6 traffic-filter chiều in chặn Telnet', verify: 'show ipv6 access-list', check: (a) => { const n = a.d('r1').ifaces['g0/0'].ipv6Filter?.in; return !!n && a.d('r1').acls6?.[n]; } },
       quiz('SLAAC, stateless DHCPv6, stateful DHCPv6 khác nhau thế nào?', ['SLAAC tự sinh địa chỉ. Stateless lấy thêm DNS từ DHCPv6. Stateful lấy cả địa chỉ, máy chủ giữ binding', 'Giống hệt', 'SLAAC cần máy chủ', 'Stateful không dùng cổng 547'], 0, 'Cờ M và O trong RA báo cho máy chọn kiểu nào. Client gửi tới ff02::1:2.'),
       quiz('IPv6 First Hop Security: RA Guard chặn cái gì?', ['RA giả mạo từ cổng không phải router', 'NDP từ router thật', 'Mọi multicast', 'DHCPv6 trả lời'], 0, 'DHCPv6 Guard chặn máy chủ giả. Binding table là gốc của ND Inspection và Source Guard.'),
     ],
-    hints: ['ipv6 dhcp pool P1, address prefix 2001:DB8:10::/64', 'interface g0/0, ipv6 dhcp server P1', 'R2 g0/1: ipv6 dhcp relay destination 2001:DB8:10::1'],
+    hints: ['ipv6 dhcp pool P1, address prefix 2001:DB8:10::/64; pool P2 tương tự với 2001:DB8:20::/64', 'interface g0/0, ipv6 dhcp server automatic. Nếu ghi tên một pool thì mọi máy, kể cả sau relay, đều nhận địa chỉ của pool đó', 'R2 g0/1: ipv6 dhcp relay destination 2001:DB8:10::1'],
     solution: [
-      ['r1', cfg('ipv6 dhcp pool P1', 'address prefix 2001:DB8:10::/64', 'dns-server 2001:DB8:10::53', 'exit', 'interface g0/0', 'ipv6 dhcp server P1', 'exit', 'ipv6 access-list CHAN-TELNET', 'deny tcp any any eq 23', 'permit ipv6 any any', 'exit', 'interface g0/0', 'ipv6 traffic-filter CHAN-TELNET in')],
+      ['r1', cfg('ipv6 dhcp pool P1', 'address prefix 2001:DB8:10::/64', 'dns-server 2001:DB8:10::53', 'exit', 'ipv6 dhcp pool P2', 'address prefix 2001:DB8:20::/64', 'dns-server 2001:DB8:10::53', 'exit', 'interface g0/0', 'ipv6 dhcp server automatic', 'exit', 'ipv6 access-list CHAN-TELNET', 'deny tcp any any eq 23', 'permit ipv6 any any', 'exit', 'interface g0/0', 'ipv6 traffic-filter CHAN-TELNET in')],
       ['r2', cfg('interface g0/0', 'ipv6 address dhcp', 'interface g0/1', 'ipv6 dhcp relay destination 2001:DB8:10::1')],
       ['r3', cfg('interface g0/0', 'ipv6 address dhcp')],
     ],

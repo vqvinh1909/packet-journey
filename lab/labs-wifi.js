@@ -60,7 +60,7 @@ export const WIFI_LABS = [
       { text: 'Máy khách vào NV-Office đúng mật khẩu thì ở VLAN 20', verify: 'WLC → Monitor → Kết nối', check: staffOk },
       quiz('AP chế độ Local nối vào switch bằng loại cổng nào?', ['Access: dữ liệu Wi-Fi đi trong CAPWAP về WLC', 'Trunk mang mọi VLAN người dùng', 'Routed port', 'EtherChannel bắt buộc'], 0),
     ],
-    hints: ['Bấm tab thiết bị "WLC" để mở trang quản trị.', 'Nếu AP chưa join, kiểm tra VLAN của cổng AP, native VLAN của trunk và IP quản trị.', 'Sau khi tạo WLAN, nhớ bấm Bật.'],
+    hints: ['Bấm tab thiết bị "WLC" để mở trang quản trị.', 'Nếu AP chưa join, kiểm tra VLAN của cổng AP, native VLAN của trunk và IP quản trị.', 'Sau khi tạo WLAN, nhớ bấm Bật.', 'Ở mạng thật, AP khác VLAN với WLC phải được chỉ địa chỉ WLC: thường qua DHCP option 43 hoặc tên DNS CISCO-CAPWAP-CONTROLLER. Lab làm sẵn việc này.'],
   },
   {
     id: 'W02', group: 'wifi', lesson: 'Bài 25', lessonPath: LESSON_WLC, level: 2, kind: 'config',

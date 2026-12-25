@@ -122,7 +122,7 @@ export const QUIZZES = {
     { q: 'Router ID trong OSPFv3 là?', options: ['Địa chỉ IPv6 128-bit', 'Vẫn là số 32-bit (dạng IPv4)', 'MAC', 'Số ngẫu nhiên'], correct: 1, explainVi: 'Router ID giữ nguyên dạng 32-bit.' },
   ],
   's03-vlan-segmentation': [
-    { q: 'VLAN tách thiết bị thành các gì?', options: ['Miền xung đột', 'Miền quảng bá (broadcast domain) riêng', 'Subnet IP', 'Collision domain'], correct: 1, explainVi: 'Mỗi VLAN là một broadcast domain.' },
+    { q: 'VLAN tách thiết bị thành các gì?', options: ['Miền xung đột', 'Miền quảng bá (broadcast domain) riêng', 'Subnet IP', 'Vùng OSPF'], correct: 1, explainVi: 'Mỗi VLAN là một broadcast domain.' },
     { q: 'Hai PC khác VLAN trên cùng switch ping nhau được không?', options: ['Được, luôn luôn', 'Không, cần router/inter-VLAN routing', 'Được nếu cùng IP', 'Chỉ khi tắt STP'], correct: 1, explainVi: 'Khác VLAN = khác broadcast domain, cần L3.' },
     { q: 'Broadcast (vd ARP) lan tới đâu?', options: ['Mọi cổng switch', 'Chỉ các cổng cùng VLAN', 'Qua router', 'Toàn mạng'], correct: 1, explainVi: 'Switch chỉ flood trong cùng VLAN.' },
   ],
@@ -154,7 +154,7 @@ export const QUIZZES = {
     { q: 'Extended ACL nên đặt ở đâu?', options: ['Gần đích', 'Gần nguồn (để chặn sớm)', 'Trên mọi cổng', 'Không quan trọng'], correct: 1, explainVi: 'Extended lọc được nguồn+đích+port → đặt gần nguồn; Standard đặt gần đích.' },
   ],
   's28-slaac-dhcpv6': [
-    { q: 'Cái gì trong RA quyết định host dùng SLAAC hay DHCPv6?', options: ['TTL', 'Cờ M (Managed) và O (Other)', 'Prefix length', 'MAC'], correct: 1, explainVi: 'M=1 → DHCPv6 lấy địa chỉ; A=1,M=0 → SLAAC.' },
+    { q: 'Cái gì trong RA quyết định host dùng SLAAC hay DHCPv6?', options: ['TTL', 'Cờ M (Managed) và A (Autonomous)', 'Prefix length', 'MAC'], correct: 1, explainVi: 'M=1 → DHCPv6 lấy địa chỉ; A=1,M=0 → SLAAC.' },
     { q: 'Trong SLAAC, host lấy prefix từ đâu?', options: ['DHCP server', 'Router Advertisement', 'DNS', 'ARP'], correct: 1, explainVi: 'RA mang Prefix Information; host tự ghép prefix + Interface ID.' },
     { q: 'DAD (dò trùng địa chỉ) dùng bản tin gì?', options: ['DHCP Discover', 'Neighbor Solicitation tới địa chỉ tentative', 'ARP Request', 'Echo'], correct: 1, explainVi: 'NS với nguồn :: gửi tới địa chỉ dự kiến; có ai trả lời là trùng.' },
     { q: 'DHCPv6 dùng cổng UDP nào?', options: ['67/68', '546/547', '53', '389'], correct: 1, explainVi: 'Client 546, server 547 (IPv4 là 67/68).' },

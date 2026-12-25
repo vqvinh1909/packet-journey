@@ -71,7 +71,7 @@ export function build() {
     titleVi: 'Mới bật: switch nào cũng tự nhận là Root',
     explanationVi:
       'Khi mới lên, mỗi switch gửi BPDU 2 giây/lần, khai Root ID = chính nó. Root ID = Priority (bội 4096) + Sys-ID-ext + MAC. ' +
-      'Switch sẽ chọn Root Bridge là bridge có Root ID NHỎ NHẤT. SW1 được đặt Priority 4096 (thấp nhất).',
+      'Switch sẽ chọn Root Bridge là bridge có Root ID NHỎ NHẤT. SW1 được đặt Priority 4096, thấp nhất trong ba switch.',
     lesson: LESSON,
   });
 

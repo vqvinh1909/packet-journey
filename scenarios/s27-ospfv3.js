@@ -72,7 +72,7 @@ export function build() {
     titleVi: 'Khác biệt chính so với OSPFv2',
     overlay: elected,
     explanationVi: 'OSPFv3: (1) chạy per-LINK không per-subnet; (2) định danh cổng bằng Interface ID; (3) dùng link-local làm next-hop; ' +
-      '(4) bỏ Auth (dùng IPsec); (5) thêm LSA mới: Type 8 Link-LSA và Type 9 Intra-Area-Prefix-LSA (tách thông tin prefix khỏi topo). ' +
+      '(4) bỏ Auth trong header (dùng IPsec, sau này thêm phần xác thực ở cuối gói); (5) thêm LSA mới: Type 8 Link-LSA và Type 9 Intra-Area-Prefix-LSA (tách thông tin prefix khỏi topo). ' +
       'SPF/quy trình adjacency thì giữ nguyên tinh thần v2.',
     lesson: LESSON });
 

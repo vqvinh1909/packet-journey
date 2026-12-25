@@ -35,7 +35,7 @@ export const HARD = {
   ],
   's07-ospf-adjacency': [
     H('R1 Hello 10 Dead 40, R2 Hello 5 Dead 20 trên cùng link. Kết quả?', 'Không lên láng giềng vì lệch timer', ['Lên láng giềng, dùng timer nhỏ hơn', 'Lên láng giềng, dùng timer lớn hơn', 'Lên nhưng không bầu DR'], 'Hello, Dead, area, subnet, xác thực, cờ stub phải khớp.'),
-    H('Hai router kẹt ở EXSTART/EXCHANGE. Nguyên nhân hay gặp?', 'Lệch MTU trên hai đầu link', ['Lệch Router ID', 'Lệch cost', 'Lệch priority'], 'DBD lớn hơn MTU bên kia bị bỏ; sửa MTU hoặc "ip ospf mtu-ignore".'),
+    H('Hai router kẹt ở EXSTART/EXCHANGE. Nguyên nhân hay gặp?', 'Lệch MTU trên hai đầu link', ['Lệch Router ID', 'Lệch cost', 'Lệch priority'], 'DBD khai MTU lớn hơn MTU của cổng nhận thì bị bỏ; sửa MTU hoặc "ip ospf mtu-ignore".'),
     H('Trên Ethernet có 4 router OSPF, hai DROTHER với nhau ở trạng thái nào?', '2-WAY', ['FULL', 'EXSTART', 'INIT'], 'DROTHER chỉ FULL với DR và BDR; 2-WAY giữa các DROTHER là bình thường.'),
   ],
   's08-eigrp-dual': [
@@ -173,7 +173,7 @@ export const HARD = {
     H('TLOC color mpls có "restrict" nghĩa là?', 'Chỉ dựng hầm tới TLOC cùng color mpls', ['Không dựng hầm nào', 'Chỉ dùng cho quản lý', 'Ưu tiên MPLS'], 'Dùng khi hai mạng truyền dẫn không thông nhau.'),
   ],
   's38-dmvpn': [
-    H('Hub không thấy spoke nào trong "show ip nhrp". Kiểm tra gì trước?', 'NHS, ip nhrp map, network-id và tunnel key trên spoke khớp với hub', ['OSPF area', 'Native VLAN', 'ip helper-address'], 'Spoke phải đăng ký được với hub trước khi chạy định tuyến.'),
+    H('Hub không thấy spoke nào trong "show ip nhrp". Kiểm tra gì trước?', 'NHS, ip nhrp map, authentication và tunnel key trên spoke khớp với hub', ['OSPF area', 'Native VLAN', 'ip helper-address'], 'Spoke phải đăng ký được với hub trước khi chạy định tuyến.'),
     H('DMVPN phase 2 với EIGRP cần gì trên hub?', 'no ip split-horizon eigrp và no ip next-hop-self eigrp', ['ip nhrp redirect', 'ip nhrp shortcut', 'tunnel mode gre ip'], 'Giữ next-hop là spoke để spoke đi thẳng tới nhau.'),
     H('Tunnel mGRE cấu hình bằng lệnh nào?', 'tunnel mode gre multipoint', ['tunnel mode gre ip', 'tunnel mode ipsec ipv4', 'tunnel mode mpls'], 'Một interface tunnel nói chuyện với nhiều đầu kia.'),
   ],

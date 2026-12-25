@@ -74,7 +74,7 @@ Vlan  Mac Address     Type     Ports
 10    001a.2b00.0020  DYNAMIC  Fa0/2
 10    001a.2b00.0030  DYNAMIC  Gi0/1
 20    001a.2b00.0040  DYNAMIC  Fa0/5</pre>
-<ul><li>Nhiều MAC trên một cổng: cổng đó nối sang switch khác (thường là trunk).</li><li>Một MAC nhảy qua lại giữa hai cổng: nghi có vòng lặp.</li><li>Dòng tự xoá sau 300 giây không thấy khung nào.</li><li>Muốn tìm một máy đang cắm ở đâu: lấy MAC của nó, tra bảng này, lần theo từng switch.</li></ul>`,
+<ul><li>Nhiều MAC trên một cổng: cổng đó nối sang switch khác (thường là trunk), hoặc sang AP Wi-Fi, máy chủ chạy nhiều máy ảo.</li><li>Một MAC nhảy qua lại giữa hai cổng: nghi có vòng lặp.</li><li>Dòng tự xoá sau 300 giây không thấy khung nào.</li><li>Muốn tìm một máy đang cắm ở đâu: lấy MAC của nó, tra bảng này, lần theo từng switch.</li></ul>`,
     gen(r) {
       const ports = ['Fa0/1', 'Fa0/2', 'Fa0/3', 'Fa0/4', 'Gi0/1'], ms = ports.map(() => mac(r)), vl = [10, 10, 20, 10, 10], known = ports.map((_, i) => i).filter((i) => i !== 3);
       const table = { cols: ['Vlan', 'Mac Address', 'Type', 'Ports'], rows: known.map((i) => [vl[i], ms[i], 'DYNAMIC', ports[i]]) };
@@ -95,8 +95,8 @@ Interface: 192.168.1.10
   192.168.1.1        00-1a-2b-00-00-01   dynamic
   192.168.1.20       00-1a-2b-00-00-20   dynamic
   192.168.1.255      ff-ff-ff-ff-ff-ff   static</pre>
-<ul><li>Bảng <b>chỉ có máy cùng mạng</b>. Không bao giờ thấy IP của trang web ở đây, vì gói ra ngoài đi tới MAC của gateway.</li><li>Không có dòng của gateway, hoặc hiện "incomplete": lỗi nằm ở lớp 1 hoặc lớp 2 (dây, VLAN, gateway tắt).</li><li>Hai IP có cùng một MAC: thường là một máy có hai IP, hoặc có người giả mạo ARP nếu một trong hai là gateway.</li><li>Một IP mà MAC cứ đổi: trùng IP.</li></ul>
-<p>Mẹo: ping một máy không thấy trả lời, rồi xem <code>arp -a</code>. Có MAC nghĩa là máy đó đang bật và chỉ chặn ping.</p>`,
+<ul><li>Bảng <b>chỉ có máy cùng mạng</b>. Không bao giờ thấy IP của trang web ở đây, vì gói ra ngoài đi tới MAC của gateway.</li><li>Không có dòng của gateway, hoặc hiện "incomplete": lỗi nằm ở lớp 1 hoặc lớp 2 (dây, VLAN, gateway tắt).</li><li>Hai IP có cùng một MAC: thường là một máy có hai IP, hoặc có người giả mạo ARP nếu một trong hai là gateway.</li><li>Một IP mà MAC cứ đổi: thường là trùng IP, nếu là IP của gateway thì nghi giả mạo ARP.</li></ul>
+<p>Mẹo: xoá dòng cũ bằng <code>arp -d</code> (cần quyền Administrator), ping một máy cùng mạng không thấy trả lời, rồi xem <code>arp -a</code>. Có MAC nghĩa là máy đó đang bật và chỉ chặn ping.</p>`,
     gen(r) {
       const n = ri(r, 1, 250), me = `10.0.${n}.10`, gm = mac(r), sm = mac(r), pm = mac(r), T = (rows) => ({ cols: ['Internet Address', 'Physical Address', 'Type'], rows });
       const ok = T([[`10.0.${n}.1`, gm, 'dynamic'], [`10.0.${n}.20`, sm, 'dynamic'], [`10.0.${n}.30`, pm, 'dynamic']]);

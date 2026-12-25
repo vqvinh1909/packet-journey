@@ -24,7 +24,7 @@ export const GLOSSARY = [
   { cat: 'rt', sc: ['s08'], term: 'EIGRP / DUAL', en: 'Enhanced IGRP', def: 'IGP của Cisco (IP 88). DUAL chọn Successor (đường tốt nhất) + Feasible Successor (backup thoả điều kiện khả thi).' },
   { cat: 'rt', sc: ['s17', 's76'], term: 'BGP / AS_PATH', en: 'Border Gateway Protocol', def: 'Định tuyến giữa các AS (TCP 179). AS_PATH là chuỗi AS đã qua, dùng chọn đường và chống loop.' },
   { cat: 'svc', sc: ['s09', 's73'], term: 'DHCP DORA', en: 'cấp IP động', def: 'Discover → Offer → Request → Ack (UDP 67/68). Cấp IP, mask, gateway, DNS, lease.' },
-  { cat: 'svc', sc: ['s10', 's45', 's78'], term: 'DNS', en: 'Domain Name System', def: 'Phân giải tên → IP (UDP 53). Resolver hỏi đệ quy root → TLD → authoritative; cache theo TTL.' },
+  { cat: 'svc', sc: ['s10', 's45', 's78'], term: 'DNS', en: 'Domain Name System', def: 'Phân giải tên → IP (UDP 53). Máy hỏi resolver (đệ quy); resolver lần lượt hỏi root → TLD → authoritative (lặp) rồi cache theo TTL.' },
   { cat: 'svc', sc: ['s11', 's64', 's79'], term: 'NAT / PAT', en: 'dịch địa chỉ', def: 'Đổi IP private ↔ public. PAT (overload) dùng cổng để nhiều host chung 1 IP public.' },
   { cat: 'sec', sc: ['s12'], term: 'ACL', en: 'Access Control List', def: 'Lọc gói theo luật, duyệt first-match; cuối luôn có implicit deny any. Standard (chỉ nguồn) đặt gần đích; Extended đặt gần nguồn.' },
   { cat: 'svc', sc: ['s13', 's63'], term: 'HSRP / FHRP', en: 'gateway dự phòng', def: 'Nhiều router chung 1 IP+MAC ảo làm gateway. Active nhận gói; Active chết thì Standby tiếp quản (trong suốt với host).' },

@@ -79,7 +79,7 @@ export const L2SEC_LABS = [
       { text: 'Bảng binding có PC-KT1 (fa0/1) và PC-KT2 (fa0/2)', verify: 'show ip dhcp snooping binding', check: (a) => ['fa0/1', 'fa0/2'].every((p) => (sw0(a).snoop.bindings || []).some((b) => b.port === p && b.vlan === 10 && N.inNet(b.ip, '10.1.1.0', 24))) },
       quiz('Vì sao trước khi bật snooping PC lại nhận IP của WIFI-LA?', ['Máy trạm nhận OFFER tới trước — server nào trả lời trước thì thắng', 'WIFI-LA có độ ưu tiên DHCP cao hơn', 'R-GW hết địa chỉ', 'Do VLAN 10 sai'], 0, 'DHCP không có cơ chế xác thực server: client broadcast DISCOVER và nhận OFFER đầu tiên. DHCP snooping vá lỗ hổng này ở switch.'),
     ],
-    hints: ['ip dhcp snooping ; ip dhcp snooping vlan 10', 'Cổng nào hướng về DHCP server THẬT thì "ip dhcp snooping trust".', 'Sau khi sửa phải "ipconfig /renew" trên PC.'],
+    hints: ['ip dhcp snooping ; ip dhcp snooping vlan 10', 'Cổng nào hướng về DHCP server THẬT thì "ip dhcp snooping trust".', 'Sau khi sửa phải "ipconfig /renew" trên PC.', 'Trên thiết bị thật: switch mặc định chèn option 82, và router Cisco làm DHCP server sẽ bỏ gói đó. PC không nhận được IP thì gõ "no ip dhcp snooping information option" trên switch.'],
   },
 
   // =====================================================================

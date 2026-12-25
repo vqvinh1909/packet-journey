@@ -31,7 +31,7 @@ const HEADERS = {
   tag: ['Nhãn VLAN 802.1Q', 'Chèn vào giữa MAC nguồn và EtherType, chỉ có trên đường trunk.', () => [
     ['TPID', 16, '0x8100', 'Báo rằng khung này có gắn nhãn VLAN.'],
     ['PCP', 3, '0', 'Mức ưu tiên từ 0 đến 7. Thoại thường dùng 5.'],
-    ['DEI', 1, '0', 'Bằng 1 thì được phép bỏ trước khi nghẽn.'],
+    ['DEI', 1, '0', 'Bằng 1 thì khi nghẽn, khung này bị bỏ trước.'],
     ['VLAN ID', 12, '10', 'Số VLAN. Có 12 bit nên dùng được từ 1 đến 4094.'],
   ]],
   arp: ['Gói ARP', 'Đi thẳng trong khung Ethernet, không có header IP.', (j) => {
