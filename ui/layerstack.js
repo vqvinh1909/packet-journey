@@ -29,7 +29,9 @@ export function renderLayerStack(container, step, t) {
     const isActive = active != null && rowOf(active) === r.key;
     div.className = `layer l${r.key}` + (isActive ? ' active' : byRow[r.key].length ? '' : ' empty');
     const protos = byRow[r.key];
+    div.title = `${t('osi.' + r.osi)}: ${protos.join(' · ') || '—'}`;
     div.innerHTML =
+      `<b class="ly-n">${r.osi}</b>` +
       `<div class="ly-osi">${esc(t('osi.' + r.osi) || 'L' + r.osi)}</div>` +
       `<div class="ly-name">${protos.length ? esc(protos.join(' · ')) : '—'}</div>`;
     if (isActive && step.side) {

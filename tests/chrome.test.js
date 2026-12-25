@@ -31,3 +31,13 @@ test('mọi bảng toàn màn hình đều khai nút thanh bên có thật', () 
 test('ngăn xếp tầng có tên cho đủ 5 hàng ở cả hai ngôn ngữ', () => {
   for (const d of [vi, en]) for (const k of [1, 2, 3, 4, 7]) assert.ok(d.osi[k], `tầng ${k}`);
 });
+
+test('Hướng dẫn: mọi mục thanh bên đều có lời giải thích, mọi bước chỉ dẫn trỏ vào chỗ có thật', async () => {
+  const { ITEMS, TOUR } = await import('../ui/help.js');
+  const nav = [...read('index.html').matchAll(/<section class="nav-g"[\s\S]*?<\/section>/g)].flatMap((m) => [...m[0].matchAll(/id="(btn-[a-z]+)"/g)].map((x) => x[1]));
+  assert.ok(nav.length >= 18);
+  const known = ITEMS.map((x) => x[0]);
+  for (const id of nav) assert.ok(known.includes(id), `thiếu giải thích: ${id}`);
+  for (const id of known) assert.ok(ids.includes(id), id);
+  for (const [sel] of TOUR) assert.ok(sel[0] === '#' ? ids.includes(sel.slice(1)) : new RegExp(`class="[^"]*\\b${sel.slice(1)}\\b`).test(read('index.html')), sel);
+});
