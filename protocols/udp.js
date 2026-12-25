@@ -4,7 +4,7 @@
 
 import { BitWriter } from '../packet/bytes.js';
 
-const PORT_NAME = { 53: 'DNS', 67: 'DHCP server', 68: 'DHCP client', 123: 'NTP', 161: 'SNMP', 520: 'RIP' };
+const PORT_NAME = { 53: 'DNS', 67: 'DHCP server', 68: 'DHCP client', 123: 'NTP', 161: 'SNMP', 162: 'SNMP Trap', 443: 'QUIC / HTTP/3', 514: 'Syslog', 500: 'IKE', 520: 'RIP', 1812: 'RADIUS', 2055: 'NetFlow', 4500: 'IPsec NAT-T', 5246: 'CAPWAP Control', 5247: 'CAPWAP Data' };
 function portLabel(p) { return PORT_NAME[p] ? `${p} — ${PORT_NAME[p]}` : String(p); }
 
 export default {

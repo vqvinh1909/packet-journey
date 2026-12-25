@@ -23,7 +23,7 @@ function writeUint16LE(arr, value) {
  *          hoặc trực tiếp Uint8Array/number[] (sẽ tự gán timestamp tăng dần).
  * Trả về Uint8Array toàn bộ nội dung file .pcap.
  */
-export function buildPcap(packets) {
+export function buildPcap(packets, linktype = LINKTYPE_ETHERNET) {
   const out = [];
 
   // Global header (24 byte)
@@ -33,7 +33,7 @@ export function buildPcap(packets) {
   writeUint32LE(out, 0); // thiszone
   writeUint32LE(out, 0); // sigfigs
   writeUint32LE(out, SNAPLEN); // snaplen
-  writeUint32LE(out, LINKTYPE_ETHERNET); // network
+  writeUint32LE(out, linktype); // network: 1 Ethernet, 105 IEEE 802.11
 
   let seq = 0;
   for (const p of packets) {
@@ -56,11 +56,11 @@ export function buildPcap(packets) {
 }
 
 /** Tải file .pcap về máy (chỉ dùng trong trình duyệt). */
-export function downloadPcap(packets, filename = 'packet-journey.pcap') {
+export function downloadPcap(packets, filename = 'netjourney.pcap', linktype = LINKTYPE_ETHERNET) {
   if (typeof document === 'undefined' || typeof Blob === 'undefined') {
     throw new Error('downloadPcap chỉ chạy trong trình duyệt');
   }
-  const data = buildPcap(packets);
+  const data = buildPcap(packets, linktype);
   const blob = new Blob([data], { type: 'application/vnd.tcpdump.pcap' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

@@ -86,7 +86,7 @@ const NHRP_OP = { 1: 'Resolution Request', 2: 'Resolution Reply', 3: 'Registrati
 /** fields: { op, srcNbma, srcProto, dstProto, reqId, cie?:{ nbma, proto, prefix } } */
 export const nhrp = proto('nhrp', 'NHRP', 'NHRP', 3.5, 'RFC 2332', (f) => {
   const cie = f.cie;
-  const body = 20 + 8 + 4 + 4 + 4 + (cie ? 10 + 8 : 0);
+  const body = 20 + 8 + 4 + 4 + 4 + (cie ? 12 + 8 : 0);
   return [
     ['afn', 'Address Family', '1 = địa chỉ NBMA (mặt phẳng vận chuyển) là IPv4.', 1, u16(1)],
     ['pro', 'Protocol Type + SNAP', '0x0800: địa chỉ tunnel là IPv4.', '0x0800', [...u16(0x0800), ...zeros(5)]],
@@ -103,7 +103,7 @@ export const nhrp = proto('nhrp', 'NHRP', 'NHRP', 3.5, 'RFC 2332', (f) => {
     ['srcproto', 'Source Protocol', 'Địa chỉ tunnel của router gửi.', f.srcProto, parseIp(f.srcProto)],
     ['dstproto', 'Destination Protocol', 'Địa chỉ tunnel cần hỏi hoặc NHS cần đăng ký.', f.dstProto, parseIp(f.dstProto)],
     ...(cie ? [['cie', 'Client Information Entry', 'Câu trả lời: địa chỉ tunnel này nằm sau địa chỉ NBMA kia, giữ trong 2 giờ.', `${cie.proto}/${cie.prefix} → NBMA ${cie.nbma}`,
-      [0, cie.prefix, ...u16(1400), ...u16(7200), 4, 0, 4, 0, ...parseIp(cie.nbma), ...parseIp(cie.proto)]]] : []),
+      [0, cie.prefix, 0, 0, ...u16(1400), ...u16(7200), 4, 0, 4, 0, ...parseIp(cie.nbma), ...parseIp(cie.proto)]]] : []),
   ];
 }, { checksum: 'self', checksumField: 'nhrp.checksum' });
 

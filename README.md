@@ -1,13 +1,15 @@
-# Packet Journey — Hành trình gói tin qua từng tầng
+# NetJourney — Học mạng bằng mô phỏng, lab và sự cố thật
+
+> Tên cũ: Packet Journey. Thư mục, file `.bat`, link Vercel và mã định dạng file lưu (`packet-journey-*`) giữ nguyên để không hỏng dữ liệu cũ.
 
 Web app học mạng chạy hoàn toàn trong trình duyệt (không backend), mô phỏng **chuyên
 sâu** một gói tin đi qua từng tầng OSI/TCP-IP và từng thiết bị — kiểu "Wireshark +
 mô phỏng + giáo trình". Gói tin được dựng thành **byte thật**, checksum **tính thật**,
 và **xuất được `.pcap`** để mở bằng Wireshark đối chiếu.
 
-> Trạng thái: **phủ các chủ đề của CCNA 200-301 v2.0, ENCOR 350-401 v1.2 và ENARSI 300-410 v1.1** bằng lab, kịch bản hoặc bài đọc (đây là công cụ học, không thay giáo trình thi) — 39 kịch bản byte-thật (31 giao thức, quiz đủ 39 bài),
+> Trạng thái: **phủ các chủ đề của CCNA 200-301 v2.0, ENCOR 350-401 v1.2 và ENARSI 300-410 v1.1** bằng lab, kịch bản hoặc bài đọc (đây là công cụ học, không thay giáo trình thi) — 81 kịch bản byte-thật, bài nào cũng có quiz,
 > chế độ học chủ động (đoán bước, thử thách sửa lỗi, từ điển, lưu tiến độ, PWA offline),
-> Builder + ✏️ trình vẽ sơ đồ mạng kiểu draw.io, và **🧪 Lab CLI Cisco IOS với 152 lab** (24 lab CCNP ENCOR và ENARSI, 27 lab giáo trình, 41 lab
+> Builder + ✏️ trình vẽ sơ đồ mạng kiểu draw.io, và **🧪 Lab CLI Cisco IOS với 160 lab** (30 lab CCNP ENCOR và ENARSI, 1 lab ENCC, 27 lab giáo trình, 41 lab
 > CCNA trực quan, 5 lab chuyên đề, 17 lab bảo mật & firewall 7 hãng, 6 lab bảo mật L2 & thiết bị, 22 lab bổ sung theo CCNA 200-301, 5 lab Wi-Fi & WLC, 5 lab tổng hợp doanh nghiệp) + chế độ thi thử + chế độ tự dựng mạng. Chi tiết xem [Lộ trình](#lộ-trình).
 
 ## Chạy app
@@ -48,14 +50,14 @@ Test kiểm: checksum so với ví dụ đã biết, độ dài & offset header,
 gói ARP/ICMP mẫu, cấu trúc file `.pcap`, longest-prefix match, và tính bất biến của
 kịch bản (TTL giảm qua router, IP src/dst giữ nguyên).
 
-Với Lab CLI (`tests/lab.test.js`), MỖI lab trong 152 lab phải: trước khi giải có ít nhất 1 nhiệm vụ
+Với Lab CLI (`tests/lab.test.js`), MỖI lab trong 160 lab phải: trước khi giải có ít nhất 1 nhiệm vụ
 cấu hình chưa đạt; chạy lời giải (`applySolution` — `solution` hoặc `guide`, bước `'@link'` = cắm dây)
 không sinh lỗi CLI `% Invalid/Incomplete/Ambiguous/Unknown`; sau đó `checkLab(lab, net, quizAnswers(lab))`
 đạt toàn bộ. `tests/sandbox.test.js` kiểm chế độ tự dựng mạng (thêm/xoá/nối dây, đổi tên, nhân bản, hoàn tác,
 mạng mẫu, xuất-nhập JSON kể cả file cũ, nhiệm vụ, mẫu theo hãng + Add node, Start/Stop/Wipe + link down);
 `tests/breaker.test.js` kiểm phá mạng ngẫu nhiên (mọi lab có lời giải: gài lỗi → có nhiệm vụ trượt, áp lệnh sửa → đạt hết; tất định theo seed);
 `tests/capture.test.js` kiểm capture trên dây (gói đúng dây, ping lặp, ARP lần đầu, tag 802.1Q, gói định kỳ, bộ lọc, .pcap); `tests/ip6.test.js` + `tests/net6.test.js` kiểm IPv6 (địa chỉ, SLAAC, OSPFv3, ping);
-`tests/library.test.js` kiểm thư viện lab, nhập/xuất `.unl` EVE-NG và chú thích sơ đồ; `tests/cheat.test.js` kiểm cheat sheet + markdown ghi chú; `tests/diag.test.js` kiểm 🩺 chẩn đoán ping và 🔍 so sánh cấu hình; `tests/n200.test.js` kiểm LLDP, OSPF network type, static route name, SNMP v2c/v3, ACL IPv6, VLAN mở rộng, khôi phục mật khẩu qua ROMMON; `tests/exam.test.js` kiểm đề thi thử CCNA (tỉ lệ mảng, xáo đáp án, chấm điểm, câu lab);
+`tests/library.test.js` kiểm thư viện lab, nhập/xuất `.unl` EVE-NG và chú thích sơ đồ; `tests/cheat.test.js` kiểm cheat sheet + markdown ghi chú; `tests/enarsi-cmds.test.js` kiểm lệnh xử lý sự cố OSPF, BGP (LSDB, lệch MTU, xác thực virtual link, community, `maximum-prefix`, chọn đường); `tests/diag.test.js` kiểm 🩺 chẩn đoán ping và 🔍 so sánh cấu hình; `tests/n200.test.js` kiểm LLDP, OSPF network type, static route name, SNMP v2c/v3, ACL IPv6, VLAN mở rộng, khôi phục mật khẩu qua ROMMON; `tests/exam.test.js` kiểm đề thi thử CCNA (tỉ lệ mảng, xáo đáp án, chấm điểm, câu lab);
 `tests/fw.test.js` + `tests/guifw.test.js` kiểm firewall; `tests/l2sec.test.js` kiểm DHCP snooping/DHCP giả, DAI,
 IP Source Guard, login block-for, AAA.
 
@@ -76,15 +78,26 @@ node tools/ui-smoke.cjs   # tự bật server tĩnh, in PASS/FAIL từng mục
 
 - **Topology** (trên): thiết bị + dây; gói chạy animation; bảng ARP/MAC/routing đổi theo bước.
 - **Timeline** (giữa): ⏮ ◀ ▶/⏸ ▶▌ ⏭, tốc độ, thanh trượt, danh sách bước. Phím tắt: `←` `→` `Space`.
-- **Ngăn xếp tầng** (trái): tầng đang xử lý sáng lên, kèm nhãn Đóng gói/Bóc tách/Chuyển tiếp.
+- **Ngăn xếp tầng** (cạnh dòng thời gian): tầng đang xử lý sáng lên, kèm nhãn Đóng gói/Bóc tách/Chuyển tiếp.
 - **Chi tiết gói** (phải), 3 tab:
   - **Cây trường** kiểu Wireshark (trường vừa đổi được tô màu cam).
   - **Hex/Binary**: rê chuột vào trường → sáng đúng byte; rê vào byte → biết nó thuộc trường nào.
   - **Giải thích**: "chuyện gì đang xảy ra và vì sao", kèm link 📖 Đọc thêm sang bài học.
-- **🎯 Quiz** (nút trên thanh tiêu đề): câu hỏi cuối bài, chấm điểm + lưu kỷ lục. **Cả 39 kịch bản đều có quiz** (137 câu, ở `scenarios/quizzes.js`).
+- **🏠 Trang chủ** (`ui/home.js`): hiện khi mở app, có nút học tiếp, việc hôm nay, chuỗi ngày học, tiến độ, điểm từng mảng kiến thức, việc tới hạn ôn, mảng đang yếu. Bỏ dấu ở cuối trang nếu muốn vào thẳng kịch bản.
+- **📦 Kho kịch bản** (`ui/library.js`): thẻ chia nhóm, có độ khó, dấu đã xem, điểm quiz, dấu có ghi chú; lọc theo tình trạng hoặc gõ tên. Xem hết một kịch bản thì hiện dải gợi ý: quiz, ghi chú, lab cùng chủ đề, bài kế tiếp.
+- **📝 Ghi chú**: mỗi kịch bản một ô ghi riêng (thẻ Ghi chú cạnh Giải thích).
+- **🃏 Thẻ nhớ** (`lab/study.js`, `ui/cards.js`): 4 bộ thuật ngữ, số cổng, lệnh Cisco, viết tắt; nhớ thì gặp lại sau 1, 3, 7, 14, 30 ngày.
+- **📕 Sổ câu sai**: câu quiz trả lời sai tự vào sổ, làm đúng lại thì tự ra (giữ tối đa 200 câu).
+- **🎨 Giao diện** (`ui/look.js`): chọn nền sáng/tối, màu nhấn, cỡ chữ, nền sơ đồ mạng.
+- **🎯 Quiz** (nút ở thanh bên trái): hiện từng câu một, chọn lượt 10, 20 hoặc 40 câu, dùng được phím số; lưu kỷ lục theo phần trăm, Lộ trình tính đạt từ 60%. Gồm mọi câu của kịch bản (409 câu viết tay, có câu tình huống trong `scenarios/quizzes-hard.js`), câu sinh với số liệu mới mỗi lượt (`scenarios/quiz-gen.js`), rồi câu của các kịch bản cùng nhóm Lộ trình và ngân hàng Thi thử cùng mảng. App nhớ câu của lượt trước để lượt sau ưu tiên câu chưa gặp; thứ tự câu và đáp án được trộn mỗi lần.
+- **🕵️ Điều tra sự cố** (`lab/cases.js`, `ui/cases.js`): 12 ca. Đọc ticket, tự chọn lệnh, ghim bằng chứng, kết luận nguyên nhân và cách sửa. Chấm 10 điểm: kết luận 5, bằng chứng 3, tiết kiệm lệnh 2. Xong có mẫu báo cáo sự cố để chép.
+- **📂 Mở .pcap** (`packet/readpcap.js`, `packet/dissect.js`, `ui/pcapview.js`): mở file `.pcap`/`.pcapng` của bạn (tối đa 50 MB, 20.000 gói đầu), lọc kiểu Wireshark, giải thích từng trường, tự chỉ ra chỗ đáng chú ý. File chỉ đọc trên máy, không gửi đi đâu. Chưa đọc vào bên trong MPLS, PPPoE, CAPWAP.
+- **🌱 Nền tảng** (`lab/basics.js`, `lab/design.js`, `ui/basics.js`): 6 bài cho người mới (Mbps và MB/s, các loại địa chỉ, bảng MAC, ARP, định tuyến, đọc sơ đồ) và 4 đề thiết kế chia VLAN, IP. Đề thiết kế chấm theo luật nên nhiều cách chia đều đúng.
 - **🤔 Đoán bước** (bật/tắt): dừng trước quyết định quan trọng, bạn chọn đáp án rồi app mới lộ giải thích.
 - **🔧 Thử thách sửa lỗi**: s22/s23 cố tình cấu hình sai, bạn đoán triệu chứng/nguyên nhân rồi xem gói chứng minh.
-- **📘 Từ điển**: ~25 thuật ngữ (có tìm kiếm) + bảng tra nhanh cổng phổ biến & OSI↔TCP/IP.
+- **Thanh bên** chia 4 nhóm (Mô phỏng gói tin, Kiến thức, Thực hành, Kiểm tra và tiến độ), tô đậm mục đang mở; trên điện thoại thu vào nút ☰. Bảng mới phải khai `back.dataset.nav = 'btn-…'` (`tests/chrome.test.js` kiểm).
+- **🧊 Mô hình OSI**: dạng phiến kính 3D (`ui/osi3d.js`). *Hai mô hình*: OSI 7 tầng cạnh TCP/IP 4 tầng. *Hành trình gói tin*: 54 bước đi và về (bản UDP 49 bước) giữa PC, switch, router, máy chủ, có hỏi ARP, bắt tay TCP, bảng MAC, nhãn VLAN trên trunk, NAT, và 16 lỗi để xem gói kẹt ở đâu; bấm vào từng phần của gói để soi các trường của header (`i18n/layers-header.js`). *Đoán lỗi* (`ui/osi-guess.js`): app giấu lỗi, chọn phép kiểm tra rồi chỉ ra máy và tầng hỏng, có tính điểm, hai mức dễ và khó, bấm nút hoặc tự gõ lệnh. Có nút toàn màn hình; trên điện thoại thì vuốt ngang xem từng máy. Bấm một tầng để đọc các thẻ Tổng quan, Cơ chế, Tra cứu, Lệnh, Thực tế, Kiểm tra. Nội dung ở `i18n/layers.js`, `i18n/layers-deep.js`, `i18n/layers-lab.js`.
+- **📘 Từ điển**: 76 thuật ngữ chia theo chủ đề, mỗi mục có nút mở kịch bản liên quan + bảng tra nhanh cổng phổ biến & OSI↔TCP/IP.
 - **💾 Tiến độ**: đánh dấu kịch bản đã xem + điểm quiz, và nút xuất/nhập tiến độ (.json).
 - **PWA offline**: có `manifest.webmanifest` + `sw.js` (service worker) → cài được như app và chạy offline sau lần mở online đầu (trên Chrome/Edge thật).
 - **🧮 Luyện subnet** (`lab/subnet.js`, `ui/subnet.js`): đề ngẫu nhiên vô hạn 6 dạng — IP/prefix → network, broadcast, host đầu/cuối, số host; đổi mask ↔ prefix ↔ wildcard; cần N host → prefix nhỏ nhất; VLSM (chấm linh hoạt: đúng prefix tối thiểu, network chia hết kích thước, không chồng lấn, nằm trong khối — không bắt buộc đúng phương án mẫu); gộp route summary; hai IP có cùng subnet không. 3 mức độ khó, đồng hồ bấm giờ, chế độ **⏱ 10 câu tính giờ** (lưu kỷ lục theo mức), sai thì hiện **giải từng bước** (bảng nhị phân, bước nhảy/block size, công thức 2^h − 2). **📈 Thống kê** theo dạng: tỉ lệ đúng và số giây trung bình (`pj_subnet-stats`, `pj_subnet-runs` — có trong xuất/nhập tiến độ).
@@ -93,7 +106,7 @@ node tools/ui-smoke.cjs   # tự bật server tĩnh, in PASS/FAIL từng mục
 - **🎓 Thi thử CCNA** (`lab/ccna-exam.js`, `ui/exam.js`): ngân hàng **100 câu tự soạn** (không chép đề thật/dump) chia đúng tỉ trọng 5 mảng đề CCNA 200-301 v2.0 (Network Infrastructure and Connectivity 25%, Switching and Network Access 25%, IP Routing 20%, Network Services and Security 20%, AI and Network Operations 10%) — trắc nghiệm 1 đáp án, nhiều đáp án, ghép cặp — cộng **câu lab mô phỏng** (console thu nhỏ, chấm bằng `checkLab`). **Ba chế độ ngôn ngữ VI / EN / VI + EN** (song ngữ: dòng tiếng Anh ngay dưới tiếng Việt; bản dịch ở `lab/ccna-exam-en.js`, cùng thứ tự với ngân hàng). Mỗi đề có thêm **câu sinh tự động với số liệu mới** (`lab/ccna-gen.js`: broadcast, số host, host hợp lệ, wildcard, route tóm tắt, longest prefix match, so AD, ACL standard, DHCP excluded) — đáp án được TÍNH bằng số học nhị phân, test chạy mỗi dạng 400 bộ số và tính lại bằng cách độc lập. Đề đầy đủ 116 câu (100 + 12 câu sinh + 4 lab) / 120 phút hoặc rút gọn 35 câu / 40 phút; câu và phương án được xáo theo seed; đồng hồ đếm ngược, lưới câu hỏi, ⚑ đánh dấu, tải lại trang vẫn làm tiếp (`pj_ccna-exam-cur`). Nộp bài → điểm **300–1000 (đạt ≥ 825)**, thanh điểm từng mảng, xem lại câu sai kèm đáp án + giải thích, lịch sử các lần thi (`pj_ccna-exam-hist`).
 - **📋 Cheat sheet** (`lab/cheat.js`, `ui/cheat.js`): tự gom các lệnh bạn đã gõ **thành công** trong Lab CLI theo chủ đề → chế độ CLI (kèm dấu nhắc), mô tả ngắn tiếng Việt, ví dụ đã gõ, số lần dùng; lọc chủ đề, tìm kiếm, **🖨 In** (chỉ in bảng lệnh).
 - **📊 Điểm yếu của tôi** (`lab/weak.js`, `ui/weak.js`): app tự ghi khi bạn học — lệnh gõ sai trong Lab CLI (`% Invalid / Incomplete / Ambiguous`), nhiệm vụ còn trượt khi mở lời giải hoặc nộp bài thi thử, số gợi ý / lời giải đã mở, câu trắc nghiệm sai (trong lab và 🎯 Quiz kịch bản), thời gian làm từng lab, cộng kết quả 🎲 Phá mạng và 🧮 Luyện subnet. Mỗi lab/nhiệm vụ/lệnh được gắn chủ đề (VLAN/Trunk, STP, EtherChannel, Static, OSPF, EIGRP, BGP, ACL, NAT, DHCP, FHRP, Bảo mật L2, Firewall, IPv6, Subnet, Quản trị thiết bị, WAN/Serial, Interface & L1, Nền tảng — suy từ tên/bài học/nhóm hoặc trường `topics` của lab). Trang hiện **biểu đồ SVG điểm 0–100 theo chủ đề** (rê chuột xem chi tiết, có dạng bảng), **lệnh gõ sai nhiều nhất kèm cú pháp đúng** (CLI tự tìm mẫu lệnh gần nhất, báo cả khi gõ sai chế độ, vd lệnh cổng gõ ở `(config)#`), **3–5 lab nên làm** và nút **🎲 Phá mạng chủ đề yếu nhất**. Dữ liệu ở `pj_weak` (có trong xuất/nhập tiến độ).
-- **🧪 Lab CLI (Cisco IOS)** — **152 lab** + chế độ thi thử + chế độ tự dựng mạng: gõ lệnh như trên router/switch thật (viết tắt `sh ip int br`, `conf t`, Tab hoàn thành, `?` trợ giúp, lỗi `% Invalid input ... '^' marker`, mật khẩu enable, `| include/section`...). Mạng được **tính thật** từ cấu hình bạn gõ: VLAN/trunk/native/DTP/VTP/EtherChannel/PVLAN, **STP 802.1D/PVST thật** (root/root port/designated, cổng BLOCKING bị chặn khi chuyển frame), bảng định tuyến connected + static (floating) + **OSPF đa vùng/EIGRP/BGP (iBGP qua loopback, eBGP) tự hội tụ** + redistribution, **IPv6 dual-stack** (địa chỉ/EUI-64/link-local, static, OSPFv3, SLAAC, ping IPv6), GRE, IPsec, PPP CHAP, ACL (thứ tự dòng, deny ngầm định), NAT/PAT/NAT tĩnh/NAT pool, HSRP (tracking)/VRRP, DHCP + relay, **DHCP snooping (chặn DHCP giả, bảng binding) + DAI + IP Source Guard**, port-security, SSH (hỏi mật khẩu)/Telnet, **AAA local, login block-for/quiet mode**, NTP. Nhiệm vụ **tự chấm** sau mỗi lệnh bằng ping/telnet/`show` thật; ping/traceroute/DHCP có nút **▶ Xem gói tin** mở timeline byte-thật ở màn hình chính.
+- **🧪 Lab CLI (Cisco IOS)** — **160 lab** + chế độ thi thử + chế độ tự dựng mạng: gõ lệnh như trên router/switch thật (viết tắt `sh ip int br`, `conf t`, Tab hoàn thành, `?` trợ giúp, lỗi `% Invalid input ... '^' marker`, mật khẩu enable, `| include/section`...). Mạng được **tính thật** từ cấu hình bạn gõ: VLAN/trunk/native/DTP/VTP/EtherChannel/PVLAN, **STP 802.1D/PVST thật** (root/root port/designated, cổng BLOCKING bị chặn khi chuyển frame), bảng định tuyến connected + static (floating) + **OSPF đa vùng/EIGRP/BGP (iBGP qua loopback, eBGP) tự hội tụ** + redistribution, **IPv6 dual-stack** (địa chỉ/EUI-64/link-local, static, OSPFv3, SLAAC, ping IPv6), GRE, IPsec, PPP CHAP, ACL (thứ tự dòng, deny ngầm định), NAT/PAT/NAT tĩnh/NAT pool, HSRP (tracking)/VRRP, DHCP + relay, **DHCP snooping (chặn DHCP giả, bảng binding) + DAI + IP Source Guard**, port-security, SSH (hỏi mật khẩu)/Telnet, **AAA local, login block-for/quiet mode**, NTP. Nhiệm vụ **tự chấm** sau mỗi lệnh bằng ping/telnet/`show` thật; ping/traceroute/DHCP có nút **▶ Xem gói tin** mở timeline byte-thật ở màn hình chính.
   - Trong mỗi lab: **📝 Ghi chú của tôi** (markdown gọn `**đậm**`, `` `lệnh` ``, gạch đầu dòng — lưu `pj_labnote:<id>`) + cờ **⭐ Cần làm lại** (lọc bằng nút ⭐ ở danh sách lab); **🩺 Vì sao không ping được?** (`lab/diagnose.js`: chọn nguồn + IP đích, app dò theo lớp L1 cáp/cổng → cấu hình IP máy → L2 VLAN/trunk (ARP) → L3/ACL/NAT/VPN bằng chính engine, liệt kê các lớp đã ổn rồi mở **gợi ý 3 mức**: lớp nào → thiết bị + lệnh show nào → chi tiết lỗi); **🔍 So sánh với lời giải** (`lab/cfgdiff.js`: running-config của bạn so với cấu hình sau lời giải theo từng thiết bị — dòng chỉ có ở bạn / chỉ có ở lời giải, kèm ghi chú khi hai cách đều đúng: `network` ↔ `ip ospf … area`, ACL số ↔ ACL tên, static next-hop ↔ cổng ra…).
   - **27 lab theo giáo trình** *Infrastructure Administrator* (L01–L20 theo bài, 🎫 6 ticket T01–T06, 🏢 dự án GreenMart P01).
   - **41 lab "CCNA trực quan"** (`lab/labs-ccna.js`): Ch.1 khái niệm cốt lõi A01–A26, Ch.2 các bước cấu hình B01–B10, Ch.3 xử lý sự cố C01–C05.
@@ -155,7 +168,7 @@ export function build() {
 }
 ```
 
-2. Thêm vào `scenarios/index.js`. Xong — app tự hiện trong danh sách chọn.
+2. Thêm vào `scenarios/index.js`. Xong — app tự hiện trong Kho kịch bản (thêm số bài vào `GROUPS` cùng tệp).
 
 Xem `HƯỚNG-DẪN-TẠO-APP.md` để hiểu từng file và các quyết định thiết kế.
 
@@ -165,7 +178,9 @@ Xem `HƯỚNG-DẪN-TẠO-APP.md` để hiểu từng file và các quyết đ�
 packet/     addr, bytes (BitWriter), checksum (RFC 1071), serialize, pcap
 protocols/  ethernet, dot1q, arp, ipv4, icmp, llc, stp, ospf, eigrp, udp, dhcp, dns,
             tcp, hsrp, bgp, raw, ipv6, icmpv6, ospfv3, mstp, dhcpv6, mpls, vxlan,
-            np (igmp, pim, gre, nhrp, lisp, bfd, ldp, esp)   (31 giao thức)
+            np (igmp, pim, gre, nhrp, lisp, bfd, ldp, esp),
+            voice (sip, rtp, rtcp), sec (tls, ike, eapol, radius), wifi, mgmt, link,
+            wan (pppoe, ppp, netflow, quic)
 engine/     tables (ARP/MAC/routing + longest-prefix), devices, simulate (recorder)
 lab/        net (máy mô phỏng mạng tính từ cấu hình), net6 + ip6 (IPv6), fw (lõi firewall stateful),
             ios (CLI Cisco IOS + PC + Zone-Based Firewall), asa (CLI Cisco ASA), fortios, panos,
@@ -196,6 +211,12 @@ styles/     theme (biến màu, sáng/tối), app (bố cục)
 - **s28** SLAAC & DHCPv6 (tự cấu hình địa chỉ IPv6: RS/RA, DAD, Solicit/Advertise/Request/Reply)
 - **s29** MPLS (push/swap/pop nhãn) · **s30** VXLAN overlay (L2 trên L3, VNI)
 - **s31** BGP EVPN (route type 2, ARP suppression) · **s32** SR-MPLS (chồng node SID, PHP)
+- **s33** tới **s63**: xem trong Kho kịch bản của app
+- **s64** NAT tĩnh và mở port · **s65** Firewall có trạng thái · **s66** NetFlow v9
+- **s67** IGMP snooping · **s68** PPPoE (PADI tới IPCP, MTU 1492) · **s69** QUIC và HTTP/3
+- Sự cố thực tế, mỗi bài có luồng lỗi và luồng đúng: **s70** hố đen MTU · **s71** đường về khác đường đi · **s72** OSPF kẹt EXSTART
+- **s73** thiếu DHCP relay · **s74** loop lớp 2 · **s75** trùng IP · **s76** route BGP bị lọc · **s77** router IPv6 lạ
+- **s78** DNS cache cũ · **s79** hết cổng NAT · **s80** 802.1X từ chối · **s81** Wi-Fi rớt khi chuyển AP
 
 ## Đơn giản hóa (so với thực tế)
 
@@ -216,7 +237,9 @@ Theo lộ trình CCNA → CCNP:
 - **Học chủ động (xong)**: 🎯 quiz chấm điểm, 🤔 đoán bước tiếp theo, 🔧 thử thách sửa lỗi (s22/s23), 📘 từ điển, 💾 lưu/khôi phục tiến độ, PWA offline.
 - **M5 (xong)**: 🛠️ Builder (nhập tham số) + ✏️ Canvas kéo-thả (nay thay bằng trình vẽ sơ đồ kiểu draw.io; mô phỏng mạng tự dựng chuyển sang 🧱 workspace).
 - **Chuyên sâu (xong)**: MST (s24), QoS nâng cao (s25), IPv6+NDP (s26), OSPFv3 (s27), SLAAC & DHCPv6 (s28), MPLS (s29), VXLAN (s30) — thêm protocol ipv6/icmpv6/ospfv3/mstp/dhcpv6/mpls/vxlan + checksum pseudo-header IPv6.
-- **CCNP ENCOR 350-401 v1.2, ENARSI 300-410 v1.1 (xong)**: 24 lab E01–E11, R01–R13 (`lab/labs-ccnp.js`, lõi `lab/np.js`, `lab/policy.js`); kịch bản multicast (s33), L3VPN và LDP (s34), LISP (s35), SD-Access (s36), SD-WAN (s37), DMVPN (s38), BFD (s39); phần chỉ cần hiểu có bài đọc trong Lộ trình.
+- **Sáu đề chuyên sâu ENAUTO, ENSDWI, ENSLD, ENCC, ENNA, WLSI (bài đọc)**: `lab/roadmap-np.js` theo số mục của exam topics, nội dung tự viết, có Cheat sheet và lab K01. SD-WAN Manager, ThousandEyes, ISE, CMX, Spaces và cloud thật không mô phỏng được nên chỉ có bài đọc.
+- **Các nhánh CCNP khác (bài đọc)**: Wireless WLCOR 350-101 v1.0 và WLSD 300-110 v1.2, Security SCOR 350-701 v2.0, Data Center DCCOR 350-601 v1.2, Service Provider SPCOR 350-501 v1.1, Collaboration CLCOR 350-801 v2.0, nguồn exam topics trên learningnetwork.cisco.com xem ngày 2026-11-01. Mỗi đề một stage tùy chọn trong `lab/roadmap-np.js` kèm mục Cheat sheet, chỉ dùng số mục và tên chủ đề của Cisco. Riêng các đề chọn của Security, Data Center, Service Provider, Collaboration mới có danh sách, chưa có bài chi tiết. FTD, NX-OS, ACI, UCS, IOS XR, CUCM, Webex không mô phỏng được; chỗ nào có lab hoặc kịch bản liên quan thì ghi mã.
+- **CCNP ENCOR 350-401 v1.2, ENARSI 300-410 v1.1 (xong)**: 30 lab E01–E11, R01–R19, K01 (`lab/labs-ccnp.js`, lõi `lab/np.js`, `lab/policy.js`); kịch bản multicast (s33), L3VPN và LDP (s34), LISP (s35), SD-Access (s36), SD-WAN (s37), DMVPN (s38), BFD (s39), VoIP (s40); phần chỉ cần hiểu có bài đọc trong Lộ trình.
 - Giới hạn của lab CCNP: mỗi tiến trình OSPF, EIGRP, BGP chỉ thuộc một VRF; AAA authorization lưu cấu hình nhưng không thực thi; `clear ip bgp` không làm gì; byte OMP trong s37 là minh hoạ vì giao thức độc quyền.
 - Đã phủ TRỌN spec gốc M1–M5 + học chủ động + chuyên sâu SP/DC.
 - **Chế độ học chủ động**: "đoán bước", quiz, thử thách sửa lỗi, từ điển, PWA offline, lưu tiến độ.

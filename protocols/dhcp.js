@@ -34,7 +34,7 @@ export default {
       display: fields.op === 2 ? '2 — Reply' : '1 — Request' }, () => w.writeUint(fields.op ?? 1, 1));
     w.field({ name: 'dhcp.htype', nameVi: 'HType', rfc: 'RFC 2131', descriptionVi: '1 = Ethernet.', display: '1' }, () => w.writeUint(1, 1));
     w.field({ name: 'dhcp.hlen', nameVi: 'HLen', rfc: 'RFC 2131', descriptionVi: 'Độ dài MAC = 6.', display: '6' }, () => w.writeUint(6, 1));
-    w.field({ name: 'dhcp.hops', nameVi: 'Hops', rfc: 'RFC 2131', descriptionVi: 'Relay agent tăng mỗi chặng. 0 nếu cùng mạng.', display: '0' }, () => w.writeUint(fields.hops ?? 0, 1));
+    w.field({ name: 'dhcp.hops', nameVi: 'Hops', rfc: 'RFC 2131', descriptionVi: 'Relay agent tăng mỗi chặng. 0 nếu cùng mạng.', display: String(fields.hops ?? 0) }, () => w.writeUint(fields.hops ?? 0, 1));
     w.field({ name: 'dhcp.xid', nameVi: 'Transaction ID', rfc: 'RFC 2131',
       descriptionVi: 'ID phiên — khớp 4 bản tin DORA của cùng một lần xin IP.',
       display: `0x${(fields.xid >>> 0).toString(16).padStart(8, '0')}` }, () => w.writeUint(fields.xid >>> 0, 4));

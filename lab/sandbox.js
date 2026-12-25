@@ -19,10 +19,10 @@ const svc = (vendor, label, prefix, badge, services, extraNote = [], extra = () 
  * ports = null: số cổng cố định (PC/Server một cổng Fa0). make(id, name, x, y, danhSáchCổng).
  */
 export const SANDBOX_KINDS = {
-  router: { vendor: 'cisco', label: 'Router', prefix: 'R', ports: { def: 3, min: 1, max: 4, unit: 'cổng Gigabit (+ 2 Serial)', names: (n) => [...range(n, (i) => `g0/${i}`), 's0/0/0', 's0/0/1'] }, make: (id, name, x, y, ps) => N.router(id, name, x, y, ps) },
+  router: { vendor: 'cisco', label: 'Router 2911', prefix: 'R', ports: { def: 3, min: 1, max: 4, unit: 'cổng Gigabit (+ 2 Serial)', names: (n) => [...range(n, (i) => `g0/${i}`), 's0/0/0', 's0/0/1'] }, make: (id, name, x, y, ps) => N.router(id, name, x, y, ps) },
   sw2960: { vendor: 'cisco', label: 'Switch 2960', prefix: 'SW', ports: { def: 24, choices: [8, 24, 48], unit: 'cổng FastEthernet (+ 2 Gigabit uplink)', names: (n) => fa(n, ['g0/1', 'g0/2']) }, make: (id, name, x, y, ps) => N.sw(id, name, x, y, ps) },
   sw3560: { vendor: 'cisco', label: 'Switch L3 3560', prefix: 'L3SW', ports: { def: 24, choices: [8, 24, 48], unit: 'cổng FastEthernet (+ 2 Gigabit uplink)', names: (n) => fa(n, ['g0/1', 'g0/2']) }, make: (id, name, x, y, ps) => { const d = N.sw(id, name, x, y, ps); d.model = '3560'; return d; } },
-  asa: { vendor: 'cisco', label: 'ASA Firewall', prefix: 'ASA', ports: { def: 4, min: 2, max: 8, unit: 'cổng Gigabit', names: (n) => range(n, (i) => `g1/${i + 1}`) }, make: (id, name, x, y, ps) => N.firewall(id, name, x, y, ps, 'asa') },
+  asa: { vendor: 'cisco', label: 'ASA 5506-X', prefix: 'ASA', ports: { def: 4, min: 2, max: 8, unit: 'cổng Gigabit', names: (n) => range(n, (i) => `g1/${i + 1}`) }, make: (id, name, x, y, ps) => N.firewall(id, name, x, y, ps, 'asa') },
   fortios: { vendor: 'fortinet', label: 'FortiGate', prefix: 'FGT', ports: { def: 4, min: 2, max: 10, unit: 'cổng (port1…)', names: (n) => range(n, (i) => `port${i + 1}`) }, make: (id, name, x, y, ps) => N.firewall(id, name, x, y, ps, 'fortios') },
   panos: { vendor: 'paloalto', label: 'Palo Alto VM', prefix: 'PA', ports: { def: 4, min: 2, max: 10, unit: 'cổng (ethernet1/1…)', names: (n) => range(n, (i) => `e1/${i + 1}`) }, make: (id, name, x, y, ps) => N.firewall(id, name, x, y, ps, 'panos') },
   sophos: { vendor: 'sophos', label: 'Sophos Firewall', prefix: 'XG', ports: { def: 4, min: 2, max: 8, unit: 'cổng (Port1…)', names: (n) => range(n, (i) => `port${i + 1}`) }, make: (id, name, x, y, ps) => N.firewall(id, name, x, y, ps, 'sophos') },
@@ -45,6 +45,29 @@ export const SANDBOX_KINDS = {
   wlc: { vendor: 'wifi', label: 'WLC', prefix: 'WLC', ports: null, note: ['WLC (mô phỏng) đang khởi động ...', 'Trang quản trị web sẵn sàng.'], make: (id, name, x, y) => wlcDevice(id, name, x, y) },
   ap: { vendor: 'wifi', label: 'Access Point', prefix: 'AP', ports: null, note: ['Access Point (mô phỏng) đang khởi động ...', 'Đặt IP: ip 10.10.0.11/24 10.10.0.1 hoặc ip dhcp', 'AP join khi tới được IP quản trị của WLC (xem tab Wireless trên WLC).'], make: (id, name, x, y) => Object.assign(N.pc(id, name, x, y), { shell: 'vpcs', isAp: true }) },
   radius: { vendor: 'wifi', label: 'RADIUS', prefix: 'RADIUS', ports: null, note: ['RADIUS (mô phỏng) đang khởi động ...', 'Đặt IP: ipconfig <IP> <mask> <gateway>', 'Khai báo: radius secret <chuỗi> · radius user <tên> <mật khẩu> · radius show'], make: (id, name, x, y) => radiusServer(id, name, x, y, { secret: '', users: {} }) },
+};
+/** Một dòng "thiết bị này dùng để làm gì" (hiện ở bảng thiết bị, hộp Add node, menu chuột phải). */
+export const KIND_DESC = {
+  router: 'Cisco 2911 (ISR G2): nối các mạng khác nhau, chọn đường cho gói tin, làm gateway, NAT, DHCP, VPN.',
+  sw2960: 'Cisco Catalyst 2960: switch Layer 2 truy cập, nhớ MAC từng cổng, chia VLAN, trunk, STP.',
+  sw3560: 'Cisco Catalyst 3560: switch Layer 3, vừa chia VLAN vừa định tuyến giữa VLAN (ip routing, SVI) không cần router.',
+  asa: 'Cisco ASA 5506-X: tường lửa, chia vùng inside/outside theo security-level, NAT, ACL, VPN.',
+  fortios: 'FortiGate: tường lửa thế hệ mới (NGFW) của Fortinet, cấu hình bằng CLI FortiOS.',
+  panos: 'Palo Alto VM-Series: tường lửa NGFW, chính sách theo zone và ứng dụng (App-ID).',
+  sophos: 'Sophos Firewall: tường lửa quản trị qua trang web.',
+  checkpoint: 'Check Point Gateway: tường lửa doanh nghiệp, quản trị qua trang web.',
+  pfsense: 'pfSense: tường lửa/router mã nguồn mở, quản trị qua trang web.',
+  cloud: 'Đám mây Internet: điểm đích bên ngoài để thử NAT, định tuyến ra ngoài.',
+  pc: 'Máy tính (VPCS như EVE-NG): đặt IP, ping, trace; chuột phải để dùng form đặt IP.',
+  server: 'Máy chủ: đích để thử ping, web, dịch vụ.',
+  linux: 'Máy chủ Linux: lệnh ip, ss, curl, dig, systemctl, ufw.',
+  web: 'Máy chủ web (cổng 80, 443).', dns: 'Máy chủ DNS (cổng 53): khai báo bản ghi A, CNAME, MX…',
+  ssh: 'Máy chủ SSH (cổng 22) để thử đăng nhập từ xa.', db: 'Máy chủ cơ sở dữ liệu (cổng 3306, 5432).',
+  lb: 'Cân bằng tải: chia yêu cầu cho nhiều máy chủ backend.',
+  syslog: 'Máy chủ Syslog (UDP 514): nhận log từ thiết bị.', ntp: 'Máy chủ NTP (UDP 123): đồng bộ giờ cho thiết bị.',
+  tacacs: 'Máy chủ TACACS+ (TCP 49): xác thực đăng nhập thiết bị (AAA).', nms: 'Hệ thống giám sát (SNMP 161, giao diện 3000).',
+  wlc: 'Wireless LAN Controller: quản lý tập trung các AP qua CAPWAP.', ap: 'Access Point: phát Wi-Fi, gia nhập WLC.',
+  radius: 'Máy chủ RADIUS: xác thực 802.1X / WPA2-Enterprise.',
 };
 /** Bảng thiết bị chia theo hãng (thứ tự hiển thị). */
 export const SANDBOX_VENDORS = [
@@ -218,18 +241,55 @@ export function physPorts(d) {
 }
 export function freePorts(net, id) { return physPorts(net.devices[id]).filter((p) => !N.linkAt(net, id, p)); }
 
-/** Nối dây a:ap ↔ b:bp. Trả null nếu thành công, hoặc chuỗi lỗi. */
-export function connect(net, a, ap, b, bp) {
+/** Nối dây a:ap ↔ b:bp bằng loại cáp `cable` (N.CABLES; bỏ trống = auto-MDIX). Trả null nếu thành công, hoặc chuỗi lỗi. */
+export function connect(net, a, ap, b, bp, cable) {
   if (!net.devices[a] || !net.devices[b]) return 'Thiết bị không tồn tại';
   if (a === b) return 'Không nối một thiết bị với chính nó';
   if (!physPorts(net.devices[a]).includes(ap) || !physPorts(net.devices[b]).includes(bp)) return 'Cổng không tồn tại';
   if (N.linkAt(net, a, ap)) return `${net.devices[a].name} ${N.shortIf(ap)} đã có dây`;
   if (N.linkAt(net, b, bp)) return `${net.devices[b].name} ${N.shortIf(bp)} đã có dây`;
   if (ap.startsWith('s') !== bp.startsWith('s')) return 'Cổng Serial chỉ nối được với cổng Serial';
-  net.links.push(N.mkLink(a, ap, b, bp));
+  net.links.push(withCable(N.mkLink(a, ap, b, bp), cable));
   return null;
 }
+const withCable = (l, cable) => (cable && cable !== 'auto' && N.CABLES[cable] ? { ...l, cable } : l);
+/** Đổi loại cáp của một dây (giữ nguyên hai đầu). */
+export function setCable(net, linkId, cable) { net.links = net.links.map((l) => { if (l.id !== linkId) return l; const { cable: _, ...rest } = l; return withCable(rest, cable); }); }
 export function disconnect(net, linkId) { net.links = net.links.filter((l) => l.id !== linkId); }
+
+/**
+ * Đặt IP cho PC / server bằng form (như Desktop › IP Configuration của Packet Tracer), cùng quy tắc lệnh "ip" của VPCS.
+ * o = { dhcp, ip, mask ("255.255.255.0", "/24" hoặc "24"), gw, dns }. Trả { err } hoặc { ok, warn? }; lỗi thì không đổi gì.
+ */
+export function setHostIp(net, id, o = {}) {
+  const d = net.devices[id];
+  if (!d || (d.type !== 'pc' && d.type !== 'server')) return { err: 'Chỉ đặt IP bằng form cho PC và server' };
+  if (o.dhcp) {
+    const r = N.dhcpRequest(net, id, {});
+    d.dhcp = true;
+    if (!r.ok) return { err: 'Không nhận được DHCP OFFER. ' + (r.why || 'Kiểm tra dây, VLAN, DHCP pool hoặc ip helper-address.') };
+    Object.assign(d, { ip: r.ip, prefix: r.prefix, gateway: r.gw || '', dns: r.dns || '', dhcpServer: r.gw || '' });
+    return { ok: true };
+  }
+  const ip = String(o.ip || '').trim(), gw = String(o.gw || '').trim(), dns = String(o.dns || '').trim(), m = String(o.mask || '').trim().replace(/^\//, '');
+  if (!N.isIp(ip)) return { err: `Địa chỉ IP không hợp lệ: "${ip}"` };
+  let pfx;
+  if (/^\d{1,2}$/.test(m)) pfx = +m;
+  else { try { pfx = N.maskToPrefix(m); } catch { return { err: `Subnet mask không hợp lệ: "${m}" (ví dụ 255.255.255.0 hoặc /24)` }; } }
+  if (!(pfx >= 1 && pfx <= 30)) return { err: 'Mask cho máy trạm phải từ /1 đến /30' };
+  if (ip === N.netOf(ip, pfx)) return { err: `${ip} là địa chỉ mạng của ${ip}/${pfx}, không gán cho máy được` };
+  if (ip === N.n2ip((N.ip2n(ip) | ~N.maskN(pfx)) >>> 0)) return { err: `${ip} là địa chỉ broadcast của mạng này, không gán cho máy được` };
+  if (gw && !N.isIp(gw)) return { err: `Gateway không hợp lệ: "${gw}"` };
+  if (gw && !N.inNet(gw, ip, pfx)) return { err: `Gateway ${gw} không cùng mạng ${N.netOf(ip, pfx)}/${pfx}` };
+  if (gw === ip) return { err: 'Gateway không được trùng IP của chính máy' };
+  if (dns && !N.isIp(dns)) return { err: `DNS không hợp lệ: "${dns}"` };
+  const old = { ip: d.ip, prefix: d.prefix };
+  d.ip = ip; d.prefix = pfx;
+  const dup = N.resolve(net, { dev: d.id, ifn: 'fa0' }, ip); // như VPCS: gửi gratuitous ARP xem có máy nào đang dùng IP này
+  if (!dup.fail && !dup.proxy && !dup.fhrp && dup.ep && dup.ep.dev !== d.id) { Object.assign(d, old); return { err: `${ip} đang được dùng bởi ${net.devices[dup.ep.dev]?.name || 'máy khác'} (MAC ${dup.mac})` }; }
+  Object.assign(d, { gateway: gw, dns, dhcp: false });
+  return { ok: true, warn: gw ? '' : 'Chưa có default gateway: máy chỉ nói chuyện được trong cùng mạng.' };
+}
 
 /** Đổi tên hiển thị (router/switch: chính là hostname). Trả null hoặc chuỗi lỗi. */
 export function renameDevice(net, id, name) {
@@ -321,7 +381,7 @@ export function exportSandbox(net) {
 /** Đọc lại file đã xuất (hoặc object net trần). Ném lỗi tiếng Việt nếu sai định dạng. */
 export function importSandbox(obj) {
   const net = obj?.format === SANDBOX_FORMAT ? obj.net : obj;
-  if (!net || typeof net.devices !== 'object' || !Array.isArray(net.links)) throw new Error('File không phải mạng Packet Journey (thiếu devices/links)');
+  if (!net || typeof net.devices !== 'object' || !Array.isArray(net.links)) throw new Error('File không phải mạng NetJourney (thiếu devices/links)');
   for (const [id, d] of Object.entries(net.devices)) {
     if (!d || d.id !== id || !TYPES.includes(d.type) || typeof d.name !== 'string') throw new Error(`Thiết bị "${id}" không hợp lệ`);
     if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) throw new Error(`Thiết bị "${id}" thiếu toạ độ`);
@@ -331,7 +391,7 @@ export function importSandbox(obj) {
   for (const l of net.links) {
     if (!net.devices[l.a] || !net.devices[l.b]) throw new Error(`Dây "${l.id}" nối tới thiết bị không tồn tại`);
   }
-  return N.cloneNet({ devices: net.devices, links: net.links.map((l) => N.mkLink(l.a, l.ap, l.b, l.bp)), notes: normNotes(net.notes) });
+  return N.cloneNet({ devices: net.devices, links: net.links.map((l) => withCable(N.mkLink(l.a, l.ap, l.b, l.bp), l.cable)), notes: normNotes(net.notes) });
 }
 
 // ---------------------------------------------------------------- chú thích trên sơ đồ (hộp chữ, khung, mũi tên)

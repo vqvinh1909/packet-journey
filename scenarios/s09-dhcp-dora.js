@@ -43,7 +43,7 @@ export function build() {
     devices: [
       { id: 'pc', type: 'host', name: 'Client', x: 150, y: 150, lines: ['chưa có IP', CLIENT.mac] },
       { id: 'sw', type: 'switch', name: 'SW1', x: 500, y: 150, lines: ['LAN 192.168.1.0/24'] },
-      { id: 'srv', type: 'host', name: 'DHCP Server', x: 850, y: 150, color: '#2e7d5b', lines: ['192.168.1.1'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'DHCP Server', x: 850, y: 150, color: '#2e7d5b', lines: ['192.168.1.1'] },
     ],
     links: [{ id: 'l1', a: 'pc', b: 'sw' }, { id: 'l2', a: 'sw', b: 'srv' }],
   };

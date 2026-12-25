@@ -36,9 +36,9 @@ export function build() {
       { id: 'net', type: 'router', name: 'Internet', x: 550, y: 220, lines: ['transport'] },
       { id: 'e2', type: 'router', name: 'Edge2', x: 800, y: 220, lines: ['TLOC 30.0.0.2'] },
       { id: 'hb', type: 'host', name: 'Trụ sở', x: 1010, y: 220, color: '#2c5f8a', lines: ['192.168.2.20'] },
-      { id: 'bond', type: 'host', name: 'vBond', x: 300, y: 60, color: '#6b4fa0', lines: ['điều phối'] },
-      { id: 'smart', type: 'host', name: 'vSmart', x: 800, y: 60, color: '#6b4fa0', lines: ['điều khiển'] },
-      { id: 'mgr', type: 'host', name: 'vManage', x: 550, y: 60, color: '#6b4fa0', lines: ['quản lý'] },
+      { id: 'bond', type: 'host', icon: 'server', name: 'vBond', x: 300, y: 60, color: '#6b4fa0', lines: ['điều phối'] },
+      { id: 'smart', type: 'host', icon: 'server', name: 'vSmart', x: 800, y: 60, color: '#6b4fa0', lines: ['điều khiển'] },
+      { id: 'mgr', type: 'host', icon: 'server', name: 'vManage', x: 550, y: 60, color: '#6b4fa0', lines: ['quản lý'] },
     ],
     links: [
       { id: 'l1', a: 'ha', b: 'e1' },

@@ -3,6 +3,7 @@
 import { esc } from './topo.js';
 import * as S from '../lab/subnet.js';
 import { load, save } from './store.js';
+import { subnetTheoryHtml } from './subnet-theory.js';
 
 const LEVELS = { 1: 'Dễ', 2: 'Vừa', 3: 'Khó' };
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -10,7 +11,7 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 export function openSubnet() {
   document.querySelector('.modal-backdrop')?.remove();
   const back = document.createElement('div');
-  back.className = 'modal-backdrop';
+  back.className = 'modal-backdrop'; back.dataset.nav = 'btn-subnet';
   const modal = document.createElement('div');
   modal.className = 'modal sn-modal';
   back.appendChild(modal);
@@ -23,7 +24,7 @@ export function openSubnet() {
     `<button id="sn-run" title="10 câu trộn dạng, tính tổng thời gian">⏱ 10 câu tính giờ</button>` +
     `<button id="sn-stats-btn">📈 Thống kê</button>` +
     `<span class="sn-clock" id="sn-clock">0:00</span></div>` +
-    `<div class="modal-b sn-body" id="sn-body"></div>`;
+    `<div class="modal-b" id="sn-scroll"><div class="sn-body" id="sn-body"></div>${subnetTheoryHtml()}</div>`;
   const $ = (sel) => modal.querySelector(sel);
   $('#sn-kind').value = opt.kind;
   $('#sn-level').value = String(opt.level);

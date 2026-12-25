@@ -14,12 +14,12 @@ export function renderControls(container, cbs, t) {
     `<button id="c-next" title="${t('next')}">▶▌</button>` +
     `<button id="c-last" title="${t('last')}">⏭</button>` +
     `<span class="step-count"><span id="c-cur">1</span> ${t('of')} <span id="c-total">1</span></span>` +
-    `<span class="speed">${t('speed')} <input id="c-speed" type="range" min="0.5" max="3" step="0.5" value="1"></span>`;
+    `<span class="speed">${t('speed')} <input id="c-speed" type="range" min="0.5" max="3" step="0.5" value="${cbs.speed}" aria-label="${t('speed')}"></span>`;
   container.appendChild(bar);
 
   const scrub = document.createElement('div');
   scrub.className = 'scrubber';
-  scrub.innerHTML = `<input id="c-scrub" type="range" min="0" value="0">`;
+  scrub.innerHTML = `<input id="c-scrub" type="range" min="0" value="0" aria-label="${t('step')}">`;
   container.appendChild(scrub);
 
   const title = document.createElement('div');

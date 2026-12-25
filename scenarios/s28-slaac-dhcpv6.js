@@ -36,7 +36,7 @@ export function build() {
       { id: 'pc', type: 'host', name: 'PC', x: 160, y: 100, color: '#2c5f8a', lines: ['fe80::1', 'xin địa chỉ IPv6'] },
       { id: 'sw', type: 'switch', name: 'SW1', x: 470, y: 180, lines: [] },
       { id: 'rt', type: 'router', name: 'Router', x: 780, y: 90, lines: ['fe80::ff', 'phát RA'] },
-      { id: 'srv', type: 'host', name: 'DHCPv6', x: 780, y: 270, color: '#2e7d5b', lines: ['fe80::53'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'DHCPv6', x: 780, y: 270, color: '#2e7d5b', lines: ['fe80::53'] },
     ],
     links: [{ id: 'l1', a: 'pc', b: 'sw' }, { id: 'l2', a: 'sw', b: 'rt' }, { id: 'l3', a: 'sw', b: 'srv' }],
   };

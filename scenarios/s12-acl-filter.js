@@ -36,7 +36,7 @@ export function build() {
       { id: 'a', type: 'host', name: 'PC-A', x: 130, y: 80, color: '#2e7d5b', lines: ['192.168.1.10', 'được phép'] },
       { id: 'b', type: 'host', name: 'PC-B', x: 130, y: 240, color: '#a0433a', lines: ['192.168.1.20', 'bị chặn'] },
       { id: 'r1', type: 'router', name: 'R1', x: 480, y: 160, lines: ['ACL "FILTER"', 'inbound Gi0/0'] },
-      { id: 'srv', type: 'host', name: 'Server', x: 850, y: 160, lines: ['10.0.0.5'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'Server', x: 850, y: 160, lines: ['10.0.0.5'] },
     ],
     links: [
       { id: 'la', a: 'a', b: 'r1', bp: 'Gi0/0' },

@@ -1,0 +1,15 @@
+# Chỉ đưa lên Vercel những gì app cần; mọi thứ khác (ghi chú .md, tests, tools, .bat...) ở lại máy.
+# Thêm thư mục mã mới ở gốc app thì phải thêm một dòng ! ở đây.
+/*
+!/index.html
+!/sw.js
+!/manifest.webmanifest
+!/icon.svg
+!/engine
+!/i18n
+!/lab
+!/packet
+!/protocols
+!/scenarios
+!/styles
+!/ui

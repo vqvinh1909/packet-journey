@@ -1,7 +1,7 @@
 // i18n/vi.js — chuỗi giao diện tiếng Việt (mặc định).
 export default {
-  appTitle: 'Packet Journey',
-  appSub: 'Hành trình gói tin qua từng tầng · từng thiết bị',
+  appTitle: 'NetJourney',
+  appSub: 'Học mạng bằng mô phỏng, lab và sự cố thật',
   scenario: 'Kịch bản',
   theme: 'Giao diện',
   lang: 'Ngôn ngữ',
@@ -13,6 +13,7 @@ export default {
   tabFields: 'Cây trường',
   tabHex: 'Hex / Binary',
   tabExplain: 'Giải thích',
+  tabNote: 'Ghi chú',
   first: 'Về đầu',
   prev: 'Lùi',
   playPause: 'Chạy/Dừng',
@@ -32,7 +33,7 @@ export default {
   forward: 'Chuyển tiếp',
   inspect: 'Xem xét',
   simplifyTitle: 'Đơn giản hóa so với thực tế:',
-  osi: { 2: 'Tầng 2 · Data Link', 2.5: 'Giữa L2–L3', 3: 'Tầng 3 · Network', 4: 'Tầng 4 · Transport', 7: 'Tầng 7 · Application' },
+  osi: { 1: 'Tầng 1 · Physical', 2: 'Tầng 2 · Data Link', 2.5: 'Giữa L2–L3', 3: 'Tầng 3 · Network', 4: 'Tầng 4 · Transport', 7: 'Tầng 7 · Application' },
   colArp: ['IP', 'MAC'],
   colMac: ['MAC', 'Cổng'],
   colRoute: ['Mạng', 'Prefix', 'Next hop', 'Cổng', 'Loại'],

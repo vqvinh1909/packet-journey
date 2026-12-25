@@ -1,4 +1,6 @@
 // ui/store.js — lưu/đọc tùy chọn nhẹ qua localStorage (có guard an toàn).
+import { dayKey } from '../lab/study.js';
+
 const PREFIX = 'pj_';
 
 export function load(key, fallback) {
@@ -34,8 +36,14 @@ export function remove(key) {
 
 /** Đánh dấu một kịch bản đã xem hết. */
 export function markDone(id) {
+  touchDay();
   const done = load('done', {});
   if (!done[id]) { done[id] = true; save('done', done); }
+}
+/** Ghi nhận hôm nay có học (xem hết kịch bản, trả lời quiz, ôn thẻ, gõ lệnh lab) để tính chuỗi ngày. */
+export function touchDay() {
+  const days = load('days', []), today = dayKey();
+  if (!days.includes(today)) save('days', [...days, today].slice(-400));
 }
 export function getDone() { return load('done', {}); }
 
@@ -53,7 +61,8 @@ export function exportAll() {
 
 // Các khoá mà giao diện đọc ngay khi mở: sai kiểu sẽ làm cửa sổ hỏng ở mọi lần mở sau.
 const IMPORT_KINDS = {
-  done: 'object', 'labs-done': 'object', weak: 'object', 'subnet-stats': 'object', 'roadmap-read': 'object', 'lab-star': 'object', 'labexam-best': 'object',
+  done: 'object', 'labs-done': 'object', weak: 'object', 'subnet-stats': 'object', 'roadmap-read': 'object', 'lab-star': 'object', 'labexam-best': 'object', review: 'object', 'roadmap-plan': 'object',
+  'quiz-wrong': 'object', cards: 'object', notes: 'object', days: 'array',
   'break-history': 'array', 'ccna-exam-hist': 'array', 'subnet-runs': 'array',
 };
 const kindOf = (v) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);

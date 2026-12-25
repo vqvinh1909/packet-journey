@@ -34,7 +34,7 @@ export function build() {
       { id: 'pc', type: 'host', name: 'PC', x: 130, y: 150, lines: ['192.168.1.10'] },
       { id: 'r1', type: 'router', name: 'R1', x: 400, y: 150, lines: ['cắt mảnh ở đây'] },
       { id: 'r2', type: 'router', name: 'R2', x: 680, y: 150, lines: [] },
-      { id: 'srv', type: 'host', name: 'Server', x: 910, y: 150, color: '#2e7d5b', lines: ['192.168.2.10'] },
+      { id: 'srv', type: 'host', icon: 'server', name: 'Server', x: 910, y: 150, color: '#2e7d5b', lines: ['192.168.2.10'] },
     ],
     links: [
       { id: 'l1', a: 'pc', b: 'r1', labelMid: 'MTU 1500' },

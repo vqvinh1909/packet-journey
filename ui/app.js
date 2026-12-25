@@ -5,8 +5,16 @@ import { SCENARIOS, getScenario } from '../scenarios/index.js';
 import { downloadPcap } from '../packet/pcap.js';
 import { flattenFields } from '../packet/serialize.js';
 import { t, getLang, setLang, onLangChange, lessonHref } from './i18n.js';
-import { load, save, markDone } from './store.js';
+import { load, save, markDone, getDone } from './store.js';
 import { openGlossary } from './glossary.js';
+import { openOsi3d } from './osi3d.js';
+import { openHome, nextScenario } from './home.js';
+import { openLibrary, plainTitle } from './library.js';
+import { openCards } from './cards.js';
+import { openPcapView } from './pcapview.js';
+import { openCases } from './cases.js';
+import { openBasics } from './basics.js';
+import { openLook } from './look.js';
 import { openProgress } from './progress.js';
 import { openBuilder } from './builder.js';
 import { buildCustom } from '../scenarios/builder.js';
@@ -15,18 +23,23 @@ import { openWorkspace } from './workspace.js';
 import { sandboxFromDiagram } from '../lab/diagram-bridge.js';
 import { openLab } from './lab.js';
 import { openSubnet } from './subnet.js';
+import { openTrouble } from './trouble.js';
 import { openWeak } from './weak.js';
-import { openRoadmap } from './roadmap.js';
+import { openRoadmap, openLesson } from './roadmap.js';
 import { openCheat } from './cheat.js';
 import { openExam } from './exam.js';
+import { openSearch } from './search.js';
 import * as topo from './topology.js';
 import { renderControls } from './controls.js';
 import { renderLayerStack } from './layerstack.js';
 import { renderFieldTree, highlightFieldRow, clearFieldHighlight } from './fieldtree.js';
 import { renderHex, highlightRange, clearHexHighlight } from './hexview.js';
 import { renderExplain } from './explain.js';
-import { openQuiz } from './quiz.js';
-import { quizFor } from '../scenarios/quizzes.js';
+import { openQuiz, openWrongBook, LENS } from './quiz.js';
+import { labAfter } from '../lab/roadmap.js';
+import { getLab } from '../lab/labs.js';
+import { buildQuiz } from '../scenarios/quizzes.js';
+import { GUESS } from '../scenarios/guess.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -58,6 +71,7 @@ function boot() {
   loadScenario(state.scenarioId);
   onLangChange(() => { refreshChromeText(); controls = renderControls($('controls'), controlCbs(), t); buildTabs(); loadScenario(state.scenarioId); });
   bindKeys();
+  if (load('home', true)) $('btn-home').click();
 
   // PWA: đăng ký service worker để chạy offline (bỏ qua nếu lỗi/không hỗ trợ).
   // updateViaCache:'none' → trình duyệt luôn kiểm tra sw.js mới, không dùng bản cũ trong cache.
@@ -80,62 +94,90 @@ function boot() {
 // ---------- Chrome (header + panel headers) ----------
 function buildChrome() {
   // Giáo trình nằm ngoài repo: máy không có thì ẩn link thay vì để người dùng bấm vào 404. Chỉ 404 mới tính, mất mạng thì giữ.
-  fetch(lessonHref('../Network security/x/Bai-01_x.md'), { method: 'HEAD' }).then((r) => {
+  // App ở gốc tên miền (Vercel) thì chắc chắn không có thư mục cha, khỏi dò để console không báo 404.
+  if (new URL('..', location.href).pathname === new URL('.', location.href).pathname) document.documentElement.classList.add('no-lessons');
+  else fetch(lessonHref('../Network security/x/Bai-01_x.md'), { method: 'HEAD' }).then((r) => {
     if (r.status === 404) document.documentElement.classList.add('no-lessons');
   }).catch(() => {});
-  const sel = $('sel-scenario');
-  sel.innerHTML = SCENARIOS.map((s) => `<option value="${s.meta.id}">${esc(s.meta.titleVi)}</option>`).join('');
-  sel.value = state.scenarioId;
-  sel.onchange = () => loadScenario(sel.value);
+  const lib = $('btn-library');
+  lib.onclick = () => showLibrary();
+  // Máy tính: nút chọn kịch bản nằm trong nhóm Mô phỏng. Điện thoại: đưa ra thanh trên cùng để khỏi phải mở menu.
+  const phone = matchMedia('(max-width: 680px)');
+  const placeLib = () => (phone.matches ? $('btn-menu').before(lib) : $('btn-guess').before(lib));
+  phone.addEventListener('change', placeLib);
+  placeLib();
 
   $('btn-pcap').onclick = exportPcap;
   $('btn-theme').textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀' : '🌙';
   $('btn-theme').onclick = toggleTheme;
   $('btn-lang').onclick = () => setLang(getLang() === 'vi' ? 'en' : 'vi');
-  $('btn-quiz').onclick = openQuizForScenario;
+  $('btn-quiz').onclick = () => openQuizForScenario();
+  $('btn-cards').onclick = openCards;
+  $('btn-openpcap').onclick = () => openPcapView({ sample: () => ({ title: state.scenarioId, packets: state.sim?.pcap || [], linktype: state.sim?.linktype }) });
+  $('btn-cases').onclick = () => showCases();
+  $('btn-basics').onclick = () => openBasics();
+  $('btn-wrong').onclick = () => openWrongBook({ quiz: openQuizForScenario });
   $('btn-guess').onclick = toggleGuess;
-  $('btn-glossary').onclick = openGlossary;
+  $('btn-osi').onclick = openOsi3d;
+  $('btn-look').onclick = openLook;
+  const home = () => openHome({ ...roadmapOpts, openLesson: (key) => openLesson(key, roadmapOpts), openGroup: (group) => showLibrary({ group }), scenarioId: state.scenarioId, press: (id) => $(id).click() });
+  $('btn-home').onclick = home;
+  document.querySelector('.brand').onclick = home;
+  $('btn-glossary').onclick = () => showGlossary();
   $('btn-progress').onclick = openProgress;
   $('btn-builder').onclick = () => openBuilder(loadCustom);
   $('btn-canvas').onclick = () => openDiagram(null, (json) => openWorkspace({ onRun: loadSimResult, initialNet: sandboxFromDiagram(json) }));
   $('btn-lab').onclick = () => openLab(loadSimResult);
   $('btn-subnet').onclick = openSubnet;
-  $('btn-cheat').onclick = openCheat;
+  $('btn-trouble').onclick = openTrouble;
+  $('btn-cheat').onclick = () => openCheat();
   $('btn-exam').onclick = openExam;
-  $('btn-roadmap').onclick = () => openRoadmap({ openLab: (id) => openLab(loadSimResult, { labId: id }), openScenario: loadScenario, openExam });
+  $('btn-roadmap').onclick = () => openRoadmap(roadmapOpts);
+  $('btn-search').onclick = openSearchBox;
   $('btn-weak').onclick = () => openWeak({ openLab: (id, x = {}) => openLab(loadSimResult, { labId: id, ...x }) });
+  // điện thoại: nút ☰ mở/đóng danh sách, bấm một mục thì đóng lại
+  const menu = (open) => { $('btn-menu').parentElement.classList.toggle('open', open); $('btn-menu').setAttribute('aria-expanded', open); };
+  $('btn-menu').onclick = () => menu($('btn-menu').getAttribute('aria-expanded') !== 'true');
+  $('app-nav').addEventListener('click', (e) => { if (e.target.closest('button')) menu(false); });
+  // thanh bên tô đậm mục đang mở: mỗi bảng tự khai nút của nó trong data-nav
+  new MutationObserver(() => {
+    const id = document.querySelector('body > .modal-backdrop')?.dataset.nav;
+    $('app-nav').querySelectorAll('button').forEach((b) => (b.id === id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  }).observe(document.body, { childList: true });
   refreshGuessBtn();
   refreshChromeText();
 }
 
 function refreshGuessBtn() {
-  $('btn-guess').classList.toggle('btn-accent', state.guessMode);
+  $('btn-guess').setAttribute('aria-pressed', state.guessMode);
 }
 
 function toggleGuess() {
   state.guessMode = !state.guessMode;
   save('guess', state.guessMode);
   refreshGuessBtn();
-  renderStep(state.step, false); // vẽ lại để hiện/ẩn câu hỏi đoán
+  document.querySelector('body > .modal-backdrop')?.remove(); // Đoán bước chạy ở màn chính, bảng đang mở sẽ che mất
+  const evs = state.sim?.events || [];
+  // bật lên mà bước hiện tại không có câu hỏi thì nhảy tới bước có câu hỏi kế tiếp để thấy ngay
+  const next = state.guessMode && !evs[state.step]?.decision ? evs.findIndex((e, i) => i > state.step && e.decision) : -1;
+  renderStep(next >= 0 ? next : state.step, false);
 }
 
-function openQuizForScenario() {
+const showLibrary = (o = {}) => openLibrary({ openScenario: loadScenario, scenarioId: state.scenarioId, ...o });
+const showGlossary = (q = '') => openGlossary({ openScenario: loadScenario, openCards, q });
+
+function openQuizForScenario(n = load('quiz-len', 10)) {
   const sc = getScenario(state.scenarioId);
-  if (!sc) {
-    // đang xem mô phỏng tự tạo (🛠️ Tự tạo / ✏️ Vẽ mạng / "Xem gói tin" của Lab CLI) — quiz chỉ có cho kịch bản dựng sẵn
-    openQuiz('custom', 'Kịch bản tự tạo', [
-      { q: 'Quiz chỉ có cho 30 kịch bản dựng sẵn. Hãy chọn một kịch bản ở danh sách trên cùng rồi bấm 🎯 Quiz.', options: ['Đã hiểu'], correct: 0, explainVi: 'Mô phỏng bạn tự tạo vẫn xem từng bước, cây trường và hex như bình thường.' },
-    ]);
-    return;
-  }
-  const quiz = quizFor(state.scenarioId) || sc.meta.quiz;
-  if (!quiz || !quiz.length) {
-    openQuiz(state.scenarioId, sc.meta.titleVi, [
-      { q: 'Kịch bản này chưa có bộ quiz riêng.', options: ['Đã hiểu'], correct: 0, explainVi: 'Quiz sẽ được bổ sung dần cho từng bài.' },
-    ]);
-    return;
-  }
-  openQuiz(state.scenarioId, sc.meta.titleVi, quiz);
+  // đang xem mô phỏng tự tạo (🛠️ Tự tạo / ✏️ Vẽ mạng / "Xem gói tin" của Lab CLI): quiz chỉ có cho kịch bản dựng sẵn
+  if (!sc) return showLibrary({ note: 'Mạng tự tạo không có quiz. Chọn một kịch bản bên dưới rồi bấm 🎯 Quiz.' });
+  if (!LENS.includes(n)) n = LENS[0];
+  save('quiz-len', n);
+  // nhớ các câu của lượt trước để lượt này ưu tiên câu chưa gặp
+  const seenKey = `quiz-seen_${state.scenarioId}`;
+  const quiz = buildQuiz(state.scenarioId, Math.random, n, new Set(load(seenKey, [])));
+  save(seenKey, quiz.map((q) => q.q));
+  const next = nextScenario({ ...getDone(), [state.scenarioId]: true }, state.scenarioId);
+  openQuiz(state.scenarioId, sc.meta.titleVi, quiz, { sizes: true, again: openQuizForScenario, next: next && { title: plainTitle(next.meta.titleVi), open: () => loadScenario(next.meta.id) } });
 }
 
 function decisionKey(seq) { return `${state.scenarioId}#${seq}`; }
@@ -143,7 +185,6 @@ function decisionKey(seq) { return `${state.scenarioId}#${seq}`; }
 function refreshChromeText() {
   $('app-title').textContent = t('appTitle');
   $('app-sub').textContent = t('appSub');
-  $('btn-pcap').textContent = t('exportPcap');
   $('btn-lang').textContent = getLang() === 'vi' ? 'EN' : 'VI';
   $('h-topology').textContent = t('topology');
   $('h-timeline').textContent = t('timeline');
@@ -151,18 +192,21 @@ function refreshChromeText() {
   $('h-detail').textContent = t('packetDetail');
   // nút thanh trên cùng (nội dung lab / kịch bản vẫn là tiếng Việt)
   const en = getLang() === 'en';
-  const HDR = {
-    'btn-roadmap': ['🧭 Lộ trình', '🧭 Roadmap'], 'btn-subnet': ['🧮 Luyện subnet', '🧮 Subnetting'], 'btn-cheat': ['📋 Cheat sheet', '📋 Cheat sheet'], 'btn-exam': ['🎓 Thi thử CCNA', '🎓 CCNA mock exam'],
-    'btn-weak': ['📊 Điểm yếu', '📊 Weak spots'], 'btn-guess': ['🤔 Đoán bước', '🤔 Guess step'], 'btn-quiz': ['🎯 Quiz', '🎯 Quiz'], 'btn-builder': ['🛠️ Tự tạo', '🛠️ Builder'],
-    'btn-canvas': ['✏️ Vẽ mạng', '✏️ Draw network'], 'btn-glossary': ['📘 Từ điển', '📘 Glossary'], 'btn-progress': ['💾 Tiến độ', '💾 Progress'],
+  const NAV = {
+    'btn-search': ['🔎', 'Tìm nhanh', 'Search'], 'btn-home': ['🏠', 'Trang chủ', 'Home'], 'btn-guess': ['🤔', 'Đoán bước', 'Guess step'], 'btn-quiz': ['🎯', 'Quiz', 'Quiz'], 'btn-builder': ['🛠️', 'Tự tạo', 'Builder'], 'btn-pcap': ['📤', t('exportPcap'), t('exportPcap')],
+    'btn-openpcap': ['📂', 'Mở .pcap', 'Open .pcap'], 'btn-cases': ['🕵️', 'Điều tra sự cố', 'Investigate'], 'btn-basics': ['🌱', 'Nền tảng', 'Basics'],
+    'btn-roadmap': ['🧭', 'Lộ trình', 'Roadmap'], 'btn-osi': ['🧊', 'Mô hình OSI', 'OSI model'], 'btn-glossary': ['📘', 'Từ điển', 'Glossary'], 'btn-cards': ['🃏', 'Thẻ nhớ', 'Flashcards'], 'btn-cheat': ['📋', 'Cheat sheet', 'Cheat sheet'],
+    'btn-lab': ['🧪', 'Lab CLI', 'CLI labs'], 'btn-canvas': ['✏️', 'Vẽ mạng', 'Draw network'], 'btn-subnet': ['🧮', 'Luyện subnet', 'Subnetting'], 'btn-trouble': ['🔧', 'Quiz sự cố', 'Troubleshoot quiz'],
+    'btn-exam': ['🎓', 'Thi thử CCNA', 'CCNA mock exam'], 'btn-wrong': ['📕', 'Sổ câu sai', 'Wrong answers'], 'btn-weak': ['📊', 'Điểm yếu', 'Weak spots'], 'btn-progress': ['💾', 'Tiến độ', 'Progress'],
   };
-  for (const [id, [vi, enT]] of Object.entries(HDR)) if ($(id)) $(id).textContent = en ? enT : vi;
+  for (const [id, [icon, vi, enT]] of Object.entries(NAV)) $(id).innerHTML = `<i aria-hidden="true">${icon}</i><span>${esc(en ? enT : vi)}</span>${id === 'btn-search' ? '<kbd>Ctrl K</kbd>' : ''}`;
+  document.querySelectorAll('.nav-h').forEach((h) => { h.dataset.vi ??= h.textContent; h.textContent = en ? h.dataset.en : h.dataset.vi; });
 }
 
 // ---------- Tabs ----------
 function buildTabs() {
   const tabs = $('tabs');
-  const defs = [['fields', t('tabFields')], ['hex', t('tabHex')], ['explain', t('tabExplain')]];
+  const defs = [['fields', t('tabFields')], ['hex', t('tabHex')], ['explain', t('tabExplain')], ['note', t('tabNote')]];
   tabs.innerHTML = defs.map(([k, label]) =>
     `<button class="tab${k === state.tab ? ' active' : ''}" data-tab="${k}">${esc(label)}</button>`).join('');
   tabs.querySelectorAll('.tab').forEach((b) => {
@@ -173,8 +217,13 @@ function buildTabs() {
   tabBody.innerHTML =
     `<div id="tab-fields" class="ftree"></div>` +
     `<div id="tab-hex"><div id="hexview" class="hexview"></div><div class="hex-legend">${esc(t('hexLegend'))}</div></div>` +
-    `<div id="tab-explain"></div>`;
-  els = { fields: $('tab-fields'), hex: $('hexview'), explain: $('tab-explain'), hexTab: $('tab-hex') };
+    `<div id="tab-explain"></div>` +
+    `<div id="tab-note"><textarea id="note" rows="7" placeholder="Viết lại bằng lời của bạn: gói đi thế nào, trường nào đổi, lệnh nào cần nhớ…" aria-label="Ghi chú của kịch bản"></textarea><p class="fdesc">Tự lưu trên máy này, và có trong file 💾 Xuất tiến độ.</p></div>`;
+  els = { fields: $('tab-fields'), hex: $('hexview'), explain: $('tab-explain'), hexTab: $('tab-hex'), note: $('tab-note') };
+  $('note').oninput = (e) => {
+    const { [state.scenarioId]: _, ...rest } = load('notes', {}), text = e.target.value;
+    save('notes', text.trim() ? { ...rest, [state.scenarioId]: text } : rest);
+  };
   applyTab();
 }
 
@@ -182,6 +231,7 @@ function applyTab() {
   els.fields.style.display = state.tab === 'fields' ? '' : 'none';
   els.hexTab.style.display = state.tab === 'hex' ? '' : 'none';
   els.explain.style.display = state.tab === 'explain' ? '' : 'none';
+  els.note.style.display = state.tab === 'note' ? '' : 'none';
   $('tabs').querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
 }
 
@@ -189,17 +239,46 @@ function applyTab() {
 function loadScenario(id) {
   if (!getScenario(id)) id = SCENARIOS[0].meta.id; // ID lưu từ phiên cũ không còn tồn tại
   state.scenarioId = id;
-  $('sel-scenario').value = id;
   save('scenario', id);
   const sc = getScenario(id);
   state.sim = sc.build();
+  for (const [i, d] of Object.entries(GUESS[id] || {})) if (state.sim.events[i] && !state.sim.events[i].decision) state.sim.events[i].decision = d;
   state.step = 0;
   state.playing = false;
   state.playToken++;
+  $('scenario-title').textContent = sc.meta.titleVi;
   $('scenario-desc').textContent = sc.meta.descriptionVi;
+  setPicked(sc.meta.titleVi);
   topo.renderTopology($('topology-svg'), state.sim.topology);
   controls.setEvents(state.sim.events);
   renderStep(0, false);
+}
+
+/** Tên đang mở trên nút Kho kịch bản, và ghi chú của nó. */
+function setPicked(title) {
+  $('btn-library').innerHTML = `<i aria-hidden="true">📦</i><span>${esc(plainTitle(title))}</span>`;
+  const own = state.scenarioId === 'custom';
+  $('note').value = own ? '' : load('notes', {})[state.scenarioId] || '';
+  $('note').disabled = own; // các mạng tự tạo dùng chung một mã nên không ghi chú riêng được
+}
+
+/** Tới bước cuối thì hiện việc nên làm tiếp, để xem xong không bị bỏ lửng. */
+function paintEnd(last) {
+  const box = $('sc-end');
+  box.hidden = !last || state.scenarioId === 'custom';
+  if (box.hidden) return;
+  const best = load(`quiz_${state.scenarioId}`, null), lab = getLab(labAfter(state.scenarioId.slice(0, 3)) || '');
+  const next = nextScenario({ ...getDone(), [state.scenarioId]: true }, state.scenarioId);
+  box.innerHTML = `<b>✅ Đã xem hết. Làm tiếp:</b><button class="${best == null ? 'btn-accent' : ''}" data-e="quiz">🎯 ${best == null ? 'Quiz 10 câu' : 'Quiz lại'}</button>` +
+    `<button data-e="note">📝 Ghi điều cần nhớ</button>${lab ? `<button data-e="lab" title="${esc(lab.title)}">🧪 Lab ${esc(lab.id)}: ${esc(lab.title)}</button>` : ''}` +
+    (next ? `<button class="${best == null ? '' : 'btn-accent'}" data-e="next">▶ ${esc(plainTitle(next.meta.titleVi))}</button>` : '');
+  const act = {
+    quiz: () => openQuizForScenario(best == null ? 10 : undefined),
+    note: () => { state.tab = 'note'; applyTab(); $('note').focus(); },
+    lab: () => openLab(loadSimResult, { labId: lab.id }),
+    next: () => { loadScenario(next.meta.id); scrollTo(0, 0); },
+  };
+  box.onclick = (e) => act[e.target.closest('button')?.dataset.e]?.();
 }
 
 // ---------- Kịch bản tự tạo (Builder / Canvas — M5) ----------
@@ -209,6 +288,8 @@ function loadSimResult(res, descVi) {
   state.step = 0;
   state.playing = false;
   state.playToken++;
+  $('scenario-title').textContent = 'Mạng tự tạo';
+  setPicked('Mạng tự tạo');
   $('scenario-desc').textContent = descVi || 'Mạng tự tạo: ping giữa 2 PC.';
   topo.renderTopology($('topology-svg'), res.topology);
   controls.setEvents(res.events);
@@ -224,21 +305,22 @@ function renderStep(i, animate) {
   state.step = Math.max(0, Math.min(i, events.length - 1));
   const step = events[state.step];
   if (state.step === events.length - 1) markDone(state.scenarioId); // tới bước cuối = đã xem xong
+  paintEnd(state.step === events.length - 1);
   topo.applyOverlay(step.overlay);
+  paintPanels(step); // trước khi gói bay, để chạy tự động vẫn đọc được gói đang đi
 
   // topology
   if (step.kind === 'transit') {
-    topo.setActiveDevice(step.fromDevice);
+    topo.setActiveDevice(animate ? step.fromDevice : step.toDevice);
     if (animate) {
-      return topo.animateDot(step.fromDevice, step.toDevice, 900 / state.speed, isArp(step))
+      return topo.animateDot(step.fromDevice, step.toDevice, 900 / state.speed, pktOf(step))
         .then(() => { topo.setActiveDevice(step.toDevice); });
     }
-    topo.placeDot(step.toDevice, isArp(step));
+    topo.placeDot(step.fromDevice, step.toDevice, pktOf(step));
   } else {
     topo.setActiveDevice(step.atDevice);
     topo.hideDot();
   }
-  paintPanels(step);
   return Promise.resolve();
 }
 
@@ -297,13 +379,16 @@ function changedRanges(step) {
   return ranges;
 }
 
-function isArp(step) {
-  return step.packet?.tree?.some((l) => l.layer === 'arp');
+/** Tên và tầng của giao thức trong cùng, để ghi lên phong bì. "Data" không nói lên gì nên lấy lớp ngay ngoài nó. */
+function pktOf(step) {
+  const top = step.packet?.tree?.filter((l) => l.name !== 'Data').at(-1);
+  return { name: top?.name || 'Gói tin', layer: top?.osiLayer || 2 };
 }
 
 // ---------- Điều khiển ----------
 function controlCbs() {
   return {
+    speed: state.speed,
     onFirst: () => { stop(); renderStep(0, false); },
     onPrev: () => { stop(); renderStep(state.step - 1, false); },
     onNext: () => { stop(); renderStep(state.step + 1, false); },
@@ -343,7 +428,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 // ---------- Khác ----------
 function exportPcap() {
   if (!state.sim?.pcap?.length) return;
-  downloadPcap(state.sim.pcap, `${state.scenarioId}.pcap`);
+  downloadPcap(state.sim.pcap, `${state.scenarioId}.pcap`, state.sim.linktype);
 }
 
 function toggleTheme() {
@@ -354,9 +439,33 @@ function toggleTheme() {
   $('btn-theme').textContent = next === 'dark' ? '☀' : '🌙';
 }
 
+/** Lối mở dùng chung cho Lộ trình và trang bài học. */
+const roadmapOpts = {
+  openLab: (id) => openLab(loadSimResult, { labId: id }),
+  openScenario: loadScenario,
+  openQuiz: (id) => { loadScenario(id); openQuizForScenario(); },
+  openExam,
+};
+
+const showCases = (at) => openCases({ at, openScenario: (short) => loadScenario(SCENARIOS.find((s) => s.meta.id.startsWith(short + '-')).meta.id) });
+
+function openSearchBox() {
+  openSearch({
+    openScenario: loadScenario,
+    openLab: (id) => openLab(loadSimResult, { labId: id }),
+    openTerm: showGlossary,
+    openCmd: (q, topic) => openCheat({ tab: 'ref', topic, q }),
+    openTopic: (key) => openLesson(key, roadmapOpts),
+    openBasic: (at) => openBasics({ at }),
+    openCase: showCases,
+  });
+}
+
 function bindKeys() {
   window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return; // ô gõ lệnh CLI giữ Ctrl+K của IOS
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearchBox(); return; }
+    if (document.querySelector('body > .modal-backdrop')) return; // đang mở bảng thì phím thuộc về bảng, đừng tua kịch bản phía sau
     if (e.key === 'ArrowRight') { e.preventDefault(); stop(); renderStep(state.step + 1, false); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); stop(); renderStep(state.step - 1, false); }
     else if (e.key === ' ') { e.preventDefault(); state.playing ? stop() : play(); }

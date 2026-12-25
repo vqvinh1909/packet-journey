@@ -8,6 +8,7 @@ import { echoFrame, ICMP_TYPE } from './_common.js';
 
 const PC = { mac: '00:1a:2b:00:00:10', ip: '192.168.1.10' };
 const R1 = { mac: '00:1a:2b:00:00:a1', ip: '192.168.1.1' };
+const R1_OUT = '00:1a:2b:00:00:a2'; // MAC cổng R1 phía R2
 const R2 = { mac: '00:1a:2b:00:00:b1', ip: '10.0.0.2' };
 const DST = { mac: '00:1a:2b:00:00:ff', ip: '203.0.113.9' };
 
@@ -45,9 +46,10 @@ export function build() {
     ethDst: R1.mac, ethSrc: PC.mac, srcIp: PC.ip, dstIp: DST.ip, ttl,
     ipId: 0xaa00 + ttl, identifier: 0x000f, seq: ++probeSeq, type: ICMP_TYPE.ECHO_REQUEST,
   }));
-  const timeExceeded = (from, origProbe) => sim.frame([
-    { proto: 'ethernet', fields: { dst: PC.mac, src: from.mac, etherType: 0x0800 } },
-    { proto: 'ipv4', fields: { src: from.ip, dst: PC.ip, ttl: 64, id: 0, protocol: 1 } },
+  // l2 = [MAC nguồn, MAC đích] trên đoạn dây đang xét; mỗi router đi qua giảm TTL 1
+  const timeExceeded = (from, origProbe, l2 = [from.mac, PC.mac], ttl = 64) => sim.frame([
+    { proto: 'ethernet', fields: { dst: l2[1], src: l2[0], etherType: 0x0800 } },
+    { proto: 'ipv4', fields: { src: from.ip, dst: PC.ip, ttl, id: 0, protocol: 1 } },
     { proto: 'icmp', fields: { type: ICMP_TYPE.TIME_EXCEEDED, code: 0, identifier: 0, seq: 0,
       data: Array.from(origProbe.bytes.slice(14, 42)) } }, // IP header gốc + 8 byte
   ]);
@@ -78,17 +80,18 @@ export function build() {
     titleVi: 'TTL=2 → qua R1 (còn 1) tới R2', packet: p2,
     overlay: { badges: { r1: 'hop 1 ✓' } },
     explanationVi: 'Lần này TTL = 2: R1 giảm còn 1 và CHUYỂN TIẾP; tới R2 thì TTL về 0.' });
-  const te2 = timeExceeded(R2, p2);
+  const te2r = timeExceeded(R2, p2, [R2.mac, R1_OUT]); // lúc rời R2, đi về R1
+  const te2 = timeExceeded(R2, p2, [R1.mac, PC.mac], 63); // lúc tới PC: R1 đã thay MAC, giảm TTL
   sim.capture(te2, 'ICMP Time Exceeded từ R2');
   sim.emit({ kind: 'process', atDevice: 'r2', side: 'forward', activeLayer: 3,
-    titleVi: 'R2: TTL→0 → Time Exceeded (hop 2 = 10.0.0.2)', packet: te2,
+    titleVi: 'R2: TTL→0 → Time Exceeded (hop 2 = 10.0.0.2)', packet: te2r,
     overlay: { badges: { r1: 'hop 1 ✓', r2: 'hop 2 ✓' } },
     explanationVi: 'R2 làm TTL=0 → gửi Time Exceeded, IP nguồn 10.0.0.2 → PC biết chặng 2 là R2.',
     lesson: LESSON });
   sim.emit({ kind: 'transit', fromDevice: 'r2', toDevice: 'pc', side: 'decap', activeLayer: 3,
     titleVi: 'PC ghi nhận hop 2', packet: te2,
     overlay: { badges: { r1: 'hop 1 ✓', r2: 'hop 2 ✓' } },
-    explanationVi: 'Cứ thế TTL tăng dần sẽ lộ dần từng chặng.' });
+    explanationVi: 'Trên đường về, R1 thay MAC nguồn bằng MAC của chính nó và giảm TTL 64→63. IP nguồn vẫn là 10.0.0.2, nên PC biết chặng 2 là R2. Cứ thế TTL tăng dần sẽ lộ dần từng chặng.' });
 
   // ===== TTL = 3 → tới đích =====
   const p3 = probe(3);
@@ -97,7 +100,8 @@ export function build() {
     titleVi: 'TTL=3 → tới ĐÍCH', packet: p3,
     overlay: { badges: { r1: 'hop 1 ✓', r2: 'hop 2 ✓' } },
     explanationVi: 'TTL đủ lớn để tới 203.0.113.9. Đích KHÔNG phải router nên không giảm-rồi-drop; nó trả lời như ping thường.' });
-  const reply = sim.frame(echoFrame({ ethDst: PC.mac, ethSrc: DST.mac, srcIp: DST.ip, dstIp: PC.ip, ttl: 64, ipId: 0, identifier: 0x000f, seq: 3, type: ICMP_TYPE.ECHO_REPLY }));
+  // gói PC nhận: MAC nguồn là R1 (chặng cuối), TTL 64 đã qua R2 và R1 còn 62
+  const reply = sim.frame(echoFrame({ ethDst: PC.mac, ethSrc: R1.mac, srcIp: DST.ip, dstIp: PC.ip, ttl: 62, ipId: 0, identifier: 0x000f, seq: 3, type: ICMP_TYPE.ECHO_REPLY }));
   sim.capture(reply, 'ICMP Echo Reply từ đích');
   sim.emit({ kind: 'transit', fromDevice: 'dst', toDevice: 'pc', side: 'decap', activeLayer: 3,
     titleVi: 'Đích trả Echo Reply → traceroute xong', packet: reply,
