@@ -57,7 +57,7 @@ export function build() {
   sim.emit({ kind: 'transit', fromDevice: 'p', toDevice: 'pe2', side: 'forward', activeLayer: 4.5,
     titleVi: 'LDP Hello: tìm láng giềng trên UDP 646', packet: hello,
     overlay: { links: { l3: { label: 'LDP Hello' } } },
-    explanationVi: 'Hello gửi tới 224.0.0.2. Bên có LSR ID lớn hơn mở phiên TCP 646. Lỗi hay gặp: loopback làm LSR ID không có đường trong IGP, nên phiên TCP không lên dù Hello vẫn thấy.', lesson: LESSON });
+    explanationVi: 'Hello gửi tới 224.0.0.2. Bên có địa chỉ transport lớn hơn (mặc định chính là LSR ID) mở phiên TCP 646. Lỗi hay gặp: loopback làm LSR ID không có đường trong IGP, nên phiên TCP không lên dù Hello vẫn thấy.', lesson: LESSON });
 
   const m1 = mapping(PE2, P, 3);
   sim.capture(m1, 'LDP Label Mapping: 3.3.3.3/32 nhãn 3');

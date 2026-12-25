@@ -440,6 +440,8 @@ export function makeNp({ c, net, IFS, toPriv, doExec, ifAll, ctxOf, showIpRoute,
       let srv = g.dhcp6Server ? { P, name: g.dhcp6Server } : null;
       // shortcut: relay chỉ kiểm tra có máy chủ mang địa chỉ đích, chưa ping thử IPv6 tới đó; đủ cho một chặng relay
       if (!srv && g.dhcp6Relay) for (const Q of Object.values(net.devices)) if (N.isL3(Q)) for (const h of Object.values(IFS(Q))) if ((h.ipv6 || []).some((a) => a.ip === g.dhcp6Relay) && h.dhcp6Server) srv = { P: Q, name: h.dhcp6Server };
+      // "automatic": chọn pool cùng mạng với cổng gặp client (link-address mà relay ghi vào gói)
+      if (srv?.name === 'automatic') srv.name = Object.entries(srv.P.dhcp6?.pools || {}).find(([, p]) => p.addr && (g.ipv6 || []).some((a) => A6.net6(a.ip, p.addr.prefix) === A6.net6(p.addr.ip, p.addr.prefix)))?.[0];
       const pool = srv && srv.P.dhcp6?.pools[srv.name];
       if (!pool?.addr) continue;
       const base = A6.parse6(A6.net6(pool.addr.ip, pool.addr.prefix));

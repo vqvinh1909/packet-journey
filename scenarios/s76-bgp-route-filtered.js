@@ -57,7 +57,7 @@ export function build() {
       decision: ask('Lệnh nào phân biệt "ISP không gửi" với "mình tự loại"?', 'So show ip bgp neighbors ... received-routes với ... routes', ['show ip bgp summary', 'ping ISP', 'show ip interface brief'], 'received-routes là trước khi lọc, routes là sau khi lọc. Có ở cái đầu mà thiếu ở cái sau là do chính sách của mình. (received-routes cần bật soft-reconfiguration inbound.)', 0) });
 
   s.at('r1', 'Bằng chứng nằm ở chênh lệch giữa hai lệnh',
-    'Nếu received-routes cũng không có thì gọi ISP và hỏi họ có đang quảng bá prefix đó cho mình không ("advertised-routes" phía họ). Biết chắc lỗi ở bên nào trước khi gọi giúp tiết kiệm hàng giờ.', {
+    'Nếu received-routes cũng không có thì gọi ISP và hỏi họ có đang quảng bá prefix đó cho mình không ("advertised-routes" phía họ). Biết chắc lỗi ở bên nào trước khi gọi giúp tiết kiệm hàng giờ. Lưu ý: received-routes chỉ chạy khi đã bật "neighbor 203.0.113.1 soft-reconfiguration inbound"; chưa bật thì router báo lỗi.', {
       l: 7, tables: tbl('Kiểm theo thứ tự', ['Câu hỏi', 'Lệnh trên R1'], [['ISP có gửi không?', 'show ip bgp neighbors 203.0.113.1 received-routes'], ['Mình có nhận không?', 'show ip bgp neighbors 203.0.113.1 routes'], ['Luật nào loại?', 'show ip prefix-list detail TU-ISP (xem số lần khớp)'], ['Có được chọn không?', `show ip bgp ${NEW} (dấu > là best)`], ['Đã vào bảng chưa?', `show ip route ${NEW}`]]) });
 
   s.go('r1', 'isp', 'Thêm luật rồi xin gửi lại: ROUTE-REFRESH', msg('r1', { type: BGP_TYPE.ROUTE_REFRESH }),

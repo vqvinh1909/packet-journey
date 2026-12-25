@@ -108,7 +108,7 @@ export function build() {
   sim.capture(dreq, 'CAPWAP Discovery Request');
   sim.emit({ kind: 'transit', fromDevice: 'ap', toDevice: 'wlc', side: 'encap', activeLayer: 5,
     titleVi: 'AP gửi CAPWAP Discovery Request tới WLC (UDP 5246)', packet: dreq, tables: apState('Discovery'),
-    explanationVi: 'CAPWAP chạy trên UDP: cổng 5246 cho điều khiển, 5247 cho dữ liệu. Discovery là bản tin duy nhất chưa mã hoá, để AP và WLC tìm thấy nhau trước khi dựng DTLS. Gói đi qua core switch (định tuyến từ VLAN 20 sang VLAN 99).',
+    explanationVi: 'CAPWAP chạy trên UDP: cổng 5246 cho điều khiển, 5247 cho dữ liệu. Trên kênh điều khiển, chỉ Discovery là chưa mã hoá, để AP và WLC tìm thấy nhau trước khi dựng DTLS. Gói đi qua core switch (định tuyến từ VLAN 20 sang VLAN 99).',
     lesson: LESSON });
 
   const dresp = ctl(false, { control: { type: 2, seq: 1, elems: [
@@ -176,7 +176,7 @@ export function build() {
       correct: 1,
       explainVi: 'Với central switching, mọi dữ liệu Wi-Fi về WLC rồi mới ra mạng. FlexConnect (local switching) thì AP tự đưa gói ra VLAN tại chỗ, hợp với chi nhánh xa WLC.',
     },
-    explanationVi: 'Lớp ngoài: Ethernet + IP (AP → WLC) + UDP 5247 + header CAPWAP 8 byte với cờ T = 1. Lớp trong: nguyên khung 802.11 của laptop, rồi SNAP, IP, ICMP. Nhìn cây trường sẽ thấy hai tầng IP lồng nhau. Lớp vỏ thêm khoảng 50 byte nên đường từ AP tới WLC cần MTU đủ lớn, nếu không gói bị chia mảnh.',
+    explanationVi: 'Lớp ngoài: Ethernet + IP (AP → WLC) + UDP 5247 + header CAPWAP 8 byte với cờ T = 1. Lớp trong: nguyên khung 802.11 của laptop, rồi SNAP, IP, ICMP. Nhìn cây trường sẽ thấy hai tầng IP lồng nhau. Lớp vỏ thêm khoảng 50 byte nên đường từ AP tới WLC cần MTU đủ lớn, nếu không gói bị chia mảnh. Khác kênh điều khiển, kênh dữ liệu này mặc định KHÔNG bọc DTLS; cần thì bật thêm trên WLC.',
     lesson: LESSON });
 
   sim.emit({ kind: 'process', atDevice: 'wlc', side: 'decap', activeLayer: 3,

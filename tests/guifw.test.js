@@ -32,6 +32,10 @@ test('Sophos: thay đổi có hiệu lực ngay; rule theo zone + MASQ; không r
   assert.ok(!tcp(net, 'pin', '8.8.8.8', 23), 'telnet không có trong rule');
   assert.ok(!tcp(net, 'pin', '172.16.1.10', 80), 'LAN → DMZ chưa có rule');
   assert.match(run('rule add Bad from=LAN svc=NOPE')[0], /^ERROR: dịch vụ "NOPE"/);
+  run('obj WEB 172.16.1.10', 'nat add PUB type=dnat ext=203.0.113.10 int=WEB', 'rule add In from=WAN to=DMZ dst=WEB svc=HTTP action=accept');
+  assert.ok(!tcp(net, 'srv', '203.0.113.10', 80), 'rule ghi IP thật → không khớp (địa chỉ so trước NAT)');
+  run('rule set In dst=203.0.113.10');
+  assert.ok(tcp(net, 'srv', '203.0.113.10', 80), 'IP public + zone đích DMZ → vào được');
 });
 
 test('Check Point: sửa rulebase chỉ có hiệu lực sau Install Policy', () => {

@@ -521,7 +521,7 @@ export const N200_LABS = [
       quiz('Ansible kết nối thiết bị mạng thế nào?', ['Không cần agent, thường đi qua SSH', 'Phải cài agent lên switch', 'Chỉ qua SNMP', 'Chỉ qua cổng console'], 0),
       quiz('Module nào dùng để đổi cấu hình IOS?', ['ios_config', 'ios_command', 'ping', 'ios_facts'], 0, 'ios_command chạy lệnh show, ios_config đẩy cấu hình.'),
     ],
-    hints: ['echo "[switches]" >> /etc/ansible/hosts', 'echo "10.0.0.2 ansible_user=admin ansible_password=Cisco@123" >> /etc/ansible/hosts, thêm một dòng tương tự cho 10.0.0.3', 'ansible switches -m cisco.ios.ios_config -a "lines=\'vlan 30\'"'],
+    hints: ['echo "[switches]" >> /etc/ansible/hosts', 'echo "10.0.0.2 ansible_user=admin ansible_password=Cisco@123" >> /etc/ansible/hosts, thêm một dòng tương tự cho 10.0.0.3', 'ansible switches -m cisco.ios.ios_config -a "lines=\'vlan 30\'"', 'Ansible thật cần thêm hai biến cho nhóm switch: ansible_connection=ansible.netcommon.network_cli và ansible_network_os=cisco.ios.ios. Lab bỏ qua cho gọn.'],
     solution: [['ctl', ['echo "[switches]" >> /etc/ansible/hosts', 'echo "10.0.0.2 ansible_user=admin ansible_password=Cisco@123" >> /etc/ansible/hosts', 'echo "10.0.0.3 ansible_user=admin ansible_password=Cisco@123" >> /etc/ansible/hosts', 'ansible switches -m ping', 'ansible switches -m cisco.ios.ios_config -a "lines=\'vlan 30\'"']]],
   },
   {

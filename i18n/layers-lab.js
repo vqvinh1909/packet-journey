@@ -144,10 +144,10 @@ export const FAULTS = [
     stop: 'Router có đường tới máy chủ, nhưng danh sách kiểm soát (ACL) trên cổng cấm TCP 443 từ mạng của PC nên gói bị bỏ.',
     see: 'Ping máy chủ được mà không mở được trang. Máy ở mạng khác vẫn vào bình thường.',
     why: 'ACL mở rộng đọc cả số cổng của tầng 4. Ping dùng ICMP nên không khớp dòng cấm này.',
-    check: [['ping 10.0.0.5', 'được'], ['Thử từ máy ở mạng khác', 'vào được: máy chủ không có lỗi'], ['show access-lists', 'dòng deny có số matches tăng dần'], ['show ip interface gi0/0', 'cho biết ACL nào đang gắn vào cổng']],
+    check: [['ping 10.0.0.5', 'được'], ['Thử từ máy ở mạng khác', 'vào được: máy chủ không có lỗi'], ['show access-lists', 'dòng deny có số matches tăng dần'], ['show ip interface gi0/0.10', 'cho biết ACL nào đang gắn vào cổng']],
     say: 'Chỉ phòng em không vào được trang đặt hàng, các việc khác vẫn bình thường.', hard: true,
     where: [['router', 3]],
-    signs: { tcp: 'TcpTestSucceeded: False.', acl: '10 deny tcp 192.168.1.0 0.0.0.255 host 10.0.0.5 eq 443 (58 matches)', web: 'Không tới được máy chủ.' },
+    signs: { tcp: 'TcpTestSucceeded: False.', acl: '10 deny tcp 192.168.1.0 0.0.0.255 host 10.0.0.5 eq 443 (58 matches), rồi 20 permit ip any any', web: 'Không tới được máy chủ.' },
     fix: 'Thêm dòng permit cho mạng này vào trước dòng deny. Nhớ rằng ACL đọc từ trên xuống.' },
 ];
 
@@ -208,13 +208,14 @@ S*    0.0.0.0/0 [1/0] via 203.0.113.1
 O        10.0.0.0 [110/2] via 172.16.0.2, 00:12:41, GigabitEthernet0/1
       (bỏ bớt vài dòng)
       192.168.1.0/24 is variably subnetted, 2 subnets, 2 masks
-C        192.168.1.0/24 is directly connected, GigabitEthernet0/0
-L        192.168.1.1/32 is directly connected, GigabitEthernet0/0`, 'C là mạng nối trực tiếp, L là IP của chính router, O học từ OSPF, S* là đường mặc định khai tay. Trong [110/2], 110 là AD và 2 là metric.'],
+C        192.168.1.0/24 is directly connected, GigabitEthernet0/0.10
+L        192.168.1.1/32 is directly connected, GigabitEthernet0/0.10`, 'C là mạng nối trực tiếp, L là IP của chính router, O học từ OSPF, S* là đường mặc định khai tay. Trong [110/2], 110 là AD và 2 là metric.'],
     ['R1#show ip interface brief', `Interface              IP-Address      OK? Method Status                Protocol
-GigabitEthernet0/0     192.168.1.1     YES manual up                    up
+GigabitEthernet0/0     unassigned      YES unset  up                    up
+GigabitEthernet0/0.10  192.168.1.1     YES manual up                    up
 GigabitEthernet0/1     172.16.0.1      YES manual up                    up
 GigabitEthernet0/2     203.0.113.5     YES manual up                    up
-GigabitEthernet0/3     unassigned      YES unset  administratively down down`, 'Status là tầng 1, Protocol là tầng 2. Cổng Gi0/3 bị tắt bằng lệnh; muốn mở thì gõ no shutdown.'],
+Serial0/0/0            unassigned      YES unset  administratively down down`, 'Status là tầng 1, Protocol là tầng 2. Gi0/0.10 là cổng con (subinterface) lo VLAN 10, vì đường nối với switch là trunk; IP nằm ở cổng con nên cổng chính để trống. Cổng Serial0/0/0 bị tắt bằng lệnh; muốn mở thì gõ no shutdown.'],
   ],
   osi2: [
     ['SW1#show mac address-table', `          Mac Address Table
@@ -245,7 +246,7 @@ Gi0/4                 disabled     1        auto    auto 10/100/1000BaseTX`, 'co
   tcp4: [
     ['R1#show running-config | include name-server|logging|ntp', `ip name-server 192.168.1.53
 logging host 192.168.1.60
-ntp server 192.168.1.1`, 'Ba dịch vụ tầng ứng dụng mà router đang dùng: hỏi tên ở 192.168.1.53, gửi log về 192.168.1.60, lấy giờ từ 192.168.1.1.'],
+ntp server 192.168.1.61`, 'Ba dịch vụ tầng ứng dụng mà router đang dùng: hỏi tên ở 192.168.1.53, gửi log về 192.168.1.60, lấy giờ từ 192.168.1.61.'],
   ],
   tcp3: [
     ['R1#show ip nat translations', `Pro Inside global      Inside local       Outside local      Outside global
@@ -254,8 +255,8 @@ tcp 203.0.113.5:40002  192.168.1.11:51000 198.51.100.20:443  198.51.100.20:443`,
   ],
   tcp2: [
     ['R1#show ip arp', `Protocol  Address          Age (min)  Hardware Addr   Type   Interface
-Internet  192.168.1.1             -   001a.2b3c.0001  ARPA   GigabitEthernet0/0
-Internet  192.168.1.10            4   001a.2b3c.4d5e  ARPA   GigabitEthernet0/0
+Internet  192.168.1.1             -   001a.2b3c.0001  ARPA   GigabitEthernet0/0.10
+Internet  192.168.1.10            4   001a.2b3c.4d5e  ARPA   GigabitEthernet0/0.10
 Internet  192.168.1.77            0   Incomplete      ARPA`, 'Dấu - ở cột Age là IP của chính router. Incomplete nghĩa là đã hỏi mà không ai trả lời: máy 192.168.1.77 tắt hoặc ở VLAN khác.'],
     ['R1#traceroute 10.0.0.5', `Type escape sequence to abort.
 Tracing the route to 10.0.0.5
@@ -320,7 +321,7 @@ export const TEST = {
   tcp4: [
     ['Tầng Application của TCP/IP gộp những tầng OSI nào?', ['7 và 6', '7, 6 và 5', '4 và 3', '2 và 1'], 1, 'Gộp Application, Presentation và Session.'],
     ['HTTP/3 chạy trên gì?', ['TCP cổng 80', 'ICMP', 'SMTP', 'QUIC, tức là trên UDP'], 3, 'HTTP/3 dùng QUIC, thường ở UDP cổng 443.'],
-    ['Giao thức quản trị từ xa nào nên tránh vì không mã hoá?', ['Telnet', 'SSH', 'HTTPS', 'SNMPv3'], 0, 'Telnet gửi cả mật khẩu ở dạng chữ thường. Dùng SSH thay thế.'],
+    ['Giao thức quản trị từ xa nào nên tránh vì không mã hoá?', ['Telnet', 'SSH', 'HTTPS', 'SNMPv3'], 0, 'Telnet gửi cả mật khẩu mà không mã hoá, ai bắt được gói là đọc được. Dùng SSH thay thế.'],
     ['Máy chủ DHCP nghe ở cổng nào?', ['TCP 53', 'TCP 443', 'UDP 67', 'UDP 123'], 2, 'Máy chủ dùng UDP 67, máy khách dùng UDP 68.'],
   ],
   tcp3: [

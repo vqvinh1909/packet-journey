@@ -70,7 +70,7 @@ export function build() {
   sim.capture(q, 'IGMP General Query');
   sim.emit({ kind: 'transit', fromDevice: 'r1', toDevice: 'sw', side: 'encap', activeLayer: 3,
     titleVi: 'Bật snooping. R1 hỏi: "Có ai xem nhóm nào không?"', packet: q, tables: snoop(null),
-    explanationVi: 'R1 là querier, cứ 125 giây hỏi một lần. General Query gửi tới 224.0.0.1 (mọi máy) và để nhóm 0.0.0.0. SW1 nghe trộm gói này và ghi nhớ: cổng Gi0/1 có router. Query vẫn được chuyển tới mọi cổng vì máy nào cũng cần nghe.',
+    explanationVi: 'R1 là querier, cứ 125 giây hỏi một lần (số theo chuẩn; router Cisco IOS mặc định 60 giây). General Query gửi tới 224.0.0.1 (mọi máy) và để nhóm 0.0.0.0. SW1 nghe trộm gói này và ghi nhớ: cổng Gi0/1 có router. Query vẫn được chuyển tới mọi cổng vì máy nào cũng cần nghe.',
     lesson: LESSON });
 
   const r = igmp(MAC_G, PC[0], G, { type: 0x16, group: G });

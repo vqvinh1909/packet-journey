@@ -75,7 +75,7 @@ export function build() {
   sim.emit({ kind: 'transit', fromDevice: 'e1', toDevice: 'bond', side: 'forward', activeLayer: 7,
     titleVi: 'Edge1 tìm vBond để được xác thực', packet: b,
     overlay: { links: { l5: { cls: 'trunk', label: 'DTLS' } } },
-    explanationVi: 'Bốn mặt phẳng của SD-WAN: orchestration là vBond, management là vManage, control là vSmart, data là WAN Edge. vBond cũng giúp hai bên đứng sau NAT tìm được nhau, sau đó báo địa chỉ vSmart và vManage cho Edge.', lesson: LESSON });
+    explanationVi: 'Bốn mặt phẳng của SD-WAN: orchestration là vBond, management là vManage, control là vSmart, data là WAN Edge. vBond cũng giúp hai bên đứng sau NAT tìm được nhau, sau đó báo địa chỉ vSmart và vManage cho Edge. Cisco đã đổi tên: vBond là Validator, vManage là Manager, vSmart là Controller.', lesson: LESSON });
   const c = dtls(SMART, E2, E2.ip, SMART.ip, 'OMP chạy trong DTLS hoặc TLS. Giao thức độc quyền, phần này là byte minh hoạ.');
   sim.capture(c, 'OMP route từ Edge2 lên vSmart');
   sim.emit({ kind: 'transit', fromDevice: 'e2', toDevice: 'smart', side: 'forward', activeLayer: 7,

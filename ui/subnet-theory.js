@@ -24,7 +24,7 @@ ${tbl(['Prefix', 'Mask (octet đang chia)', 'Bước nhảy', 'Số host dùng �
 <li><b>Host đầu</b> = network + 1. <b>Host cuối</b> = broadcast − 1.</li>
 <li><b>Số host dùng được</b> = 2<sup>h</sup> − 2.</li>
 </ul>
-<p><b>Quy ước ở đây:</b> /31 (liên kết điểm–điểm, RFC 3021) và /32 (một host, route máy) đều không có host "dùng được" theo công thức trên, nên bài luyện coi là 0 host. Prefix nhỏ nhất cho một subnet có host là <code>/30</code> (2 host). Cloud còn giữ thêm địa chỉ: AWS VPC giữ 5 IP đầu/cuối mỗi subnet (vì vậy /28 chỉ còn 11 IP dùng được).</p>`],
+<p><b>Quy ước ở đây:</b> /31 (liên kết điểm–điểm, RFC 3021) và /32 (một host, route máy) đều không có host "dùng được" theo công thức trên, nên bài luyện coi là 0 host. Subnet nhỏ nhất còn host dùng được là <code>/30</code> (2 host). Cloud còn giữ thêm địa chỉ: AWS VPC giữ 5 IP đầu/cuối mỗi subnet (vì vậy /28 chỉ còn 11 IP dùng được).</p>`],
 
   ['3. Phương pháp bước nhảy (block size) — cách tính nhẩm', `
 <ol>
@@ -99,7 +99,7 @@ ${tbl(['Nhu cầu', 'Prefix', 'Cấp phát', 'Dải'], [
 <li>Mask <code>/23</code> (bước nhảy 2 ở octet 3): 5 ∈ khối 4–5, 6 ∈ khối 6–7 → network <code>10.0.4.0</code> ≠ <code>10.0.6.0</code> → <b>khác subnet</b>.</li>
 <li>Mask <code>/22</code> (bước nhảy 4): cả 5 và 6 ∈ khối 4–7 → cùng network <code>10.0.4.0</code> → <b>cùng subnet</b>.</li>
 </ul>
-<p class="sn-note">Lỗi thật ngoài đời: hai máy cấu hình mask khác nhau trên cùng đường mạng. Mỗi máy "thấy" đích ở một subnet khác nhau và ping chỉ thông một chiều. Hãy kiểm tra mask ở cả hai đầu.</p>`],
+<p class="sn-note">Lỗi thật ngoài đời: hai máy cấu hình mask khác nhau trên cùng đường mạng. Một máy coi đích là cùng subnet nên gửi thẳng, máy kia coi là khác subnet nên gửi cho gateway. Không có gateway thì ping hỏng từ cả hai phía, có gateway thì lúc được lúc không, rất khó đoán. Hãy kiểm tra mask ở cả hai đầu.</p>`],
 
   ['9. Quy trình giải nhanh và lỗi thường gặp', `
 ${tbl(['Dạng đề', 'Làm gì đầu tiên'], [

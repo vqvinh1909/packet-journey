@@ -127,7 +127,7 @@ export const SEC_LABS = [
       { dev: 'asa', title: '1. Lỗi security-level: inside đang là 0', why: '"show nameif": inside = 0, bằng outside → cùng mức nên bị chặn (và thấp hơn dmz). Trả về 100.', cmds: ['interface g1/2', 'security-level 100', 'exit'] },
       { dev: 'asa', title: '2. Lỗi default route: next-hop sai', why: '"show route": next-hop 203.0.113.254 không tồn tại (ISP là .1) → ARP không ai trả lời.', cmds: ['no route outside 0.0.0.0 0.0.0.0 203.0.113.254', 'route outside 0.0.0.0 0.0.0.0 203.0.113.1'] },
       { dev: 'asa', title: '3. Lỗi NAT: object sai dải', why: '"show nat" / "show xlate": object INSIDE-NET là 10.1.2.0/24 trong khi LAN là 10.1.1.0/24 → không ai được NAT, ISP vứt gói private.', cmds: ['object network INSIDE-NET', 'subnet 10.1.1.0 255.255.255.0', 'exit'] },
-      { dev: 'asa', title: '4. Lỗi ACL: ghi IP public', why: 'ASA 8.3+ xét ACL theo IP THẬT → dòng "host 203.0.113.10" không bao giờ khớp. Xoá ACL, viết lại theo 172.16.1.10.', cmds: ['no access-list OUTSIDE_IN', 'access-list OUTSIDE_IN extended permit tcp any host 172.16.1.10 eq www', 'access-list OUTSIDE_IN extended permit tcp any host 172.16.1.10 eq https'] },
+      { dev: 'asa', title: '4. Lỗi ACL: ghi IP public', why: 'ASA 8.3+ xét ACL theo IP THẬT → dòng "host 203.0.113.10" không bao giờ khớp. Xoá ACL, viết lại theo 172.16.1.10. (Lab cho gõ "no access-list <tên>"; ASA thật xoá cả ACL bằng "clear configure access-list OUTSIDE_IN", hoặc gõ "no" trước từng dòng.)', cmds: ['no access-list OUTSIDE_IN', 'access-list OUTSIDE_IN extended permit tcp any host 172.16.1.10 eq www', 'access-list OUTSIDE_IN extended permit tcp any host 172.16.1.10 eq https'] },
       { dev: 'asa', title: '5. Lỗi access-group: áp nhầm cổng', why: 'ACL cho khách từ Internet phải áp chiều IN trên cổng OUTSIDE (nơi gói đi vào), không phải dmz.', cmds: ['no access-group OUTSIDE_IN in interface dmz', 'access-group OUTSIDE_IN in interface outside'] },
     ],
     tasks: [
@@ -283,7 +283,7 @@ export const SEC_LABS = [
     guide: [
       { dev: 'fw', raw: true, title: '1. VIP (DNAT) cho WEB', why: 'VIP = Virtual IP: gói tới 203.0.113.10 trên port1 được đổi đích thành 172.16.1.10. FortiGate tự trả ARP cho IP VIP.', cmds: ['config firewall vip', 'edit WEB_VIP', 'set extip 203.0.113.10', 'set mappedip 172.16.1.10', 'set extintf port1', 'next', 'end'] },
       { dev: 'fw', raw: true, title: '2. Policy 4: WAN → DMZ tới VIP', why: 'Đích của policy là object VIP (không phải "all", không phải IP thật). Chỉ HTTP + HTTPS.', cmds: ['config firewall policy', 'edit 4', 'set name "Publish-WEB"', 'set srcintf port1', 'set dstintf port3', 'set srcaddr all', 'set dstaddr WEB_VIP', 'set action accept', 'set schedule always', 'set service HTTP HTTPS', 'next', 'end'] },
-      { dev: 'fw', raw: true, title: '3. Sửa thứ tự: đưa policy 4 lên trước policy 3', why: 'Policy xét theo THỨ TỰ trong danh sách (không theo số ID). Policy 3 (deny ALL) đứng trước nên khớp trước và chặn hết. "move 4 before 3" đổi thứ tự — giữ nguyên policy chặn cho phần còn lại.', cmds: ['config firewall policy', 'move 4 before 3', 'end'] },
+      { dev: 'fw', raw: true, title: '3. Sửa thứ tự: đưa policy 4 lên trước policy 3', why: 'Policy xét theo THỨ TỰ trong danh sách (không theo số ID). Policy 3 (deny ALL) đứng trước nên khớp trước và chặn hết. Trên máy thật còn tuỳ bản FortiOS: từ 7.2.4, policy deny mới tạo bật sẵn "match-vip" nên chặn cả gói tới VIP như lab này; bản cũ hơn thì deny với đích "all" KHÔNG chặn gói tới VIP, muốn chặn phải "set match-vip enable". "move 4 before 3" đổi thứ tự — giữ nguyên policy chặn cho phần còn lại.', cmds: ['config firewall policy', 'move 4 before 3', 'end'] },
     ],
     tasks: [
       { text: 'VIP WEB_VIP: 203.0.113.10 → 172.16.1.10 trên port1', verify: 'show firewall vip', check: (a) => { const v = a.d('fw').forti?.vip.WEB_VIP; return v?.extip === '203.0.113.10' && v.mappedip === '172.16.1.10' && v.extintf === 'port1'; } },
@@ -363,22 +363,22 @@ export const SEC_LABS = [
   },
   {
     id: 'SP02', group: 'sec', lesson: 'Firewall — Sophos publish server', level: 3, kind: 'config',
-    title: 'Sophos: publish web DMZ (DNAT) — rule phải trỏ tới IP THẬT của server',
-    story: 'Sophos đã chạy như SP01. Cần đưa WEB-DMZ (172.16.1.10) ra Internet bằng IP 203.0.113.10 — chỉ HTTP/HTTPS. Trên Sophos: tạo IP host WEB, NAT rule DNAT (203.0.113.10 → WEB) và firewall rule WAN → DMZ. Lưu ý: firewall rule xét SAU khi DNAT nên đích của rule là WEB (IP thật), không phải IP public.',
+    title: 'Sophos: publish web DMZ (DNAT) — rule ghi IP PUBLIC nhưng zone đích là DMZ',
+    story: 'Sophos đã chạy như SP01. Cần đưa WEB-DMZ (172.16.1.10) ra Internet bằng IP 203.0.113.10 — chỉ HTTP/HTTPS. Trên Sophos: tạo IP host WEB (172.16.1.10) và WEB_PUB (203.0.113.10), NAT rule DNAT (203.0.113.10 → WEB) và firewall rule WAN → DMZ. Lưu ý: rule so ĐỊA CHỈ đích trước NAT (IP public) nhưng ZONE đích sau NAT (DMZ, nơi đặt server).',
     build: () => fwNet('sophos', ['port2', 'port1', 'port3']),
     init: [ISP, ['fw', ['if port1 ip=10.1.1.1/24 zone=LAN', 'if port2 ip=203.0.113.2/24 zone=WAN', 'if port3 ip=172.16.1.1/24 zone=DMZ', 'gw 203.0.113.1', 'obj LAN_NET 10.1.1.0/24', 'rule add LAN-ra-Internet from=LAN to=WAN src=LAN_NET svc=HTTP,HTTPS,DNS,PING action=accept nat=masq', 'rule add LAN-vao-DMZ from=LAN to=DMZ src=LAN_NET action=accept']]],
     guide: [
-      { dev: 'fw', raw: true, title: '1. IP host WEB + NAT rule DNAT', why: 'DNAT đổi đích 203.0.113.10 → 172.16.1.10. Sophos tự trả ARP cho IP public trên cổng WAN.', cmds: ['obj WEB 172.16.1.10', 'nat add WEB-PUBLISH type=dnat ext=203.0.113.10 int=WEB'] },
-      { dev: 'fw', raw: true, title: '2. Firewall rule WAN → DMZ tới WEB', why: 'Đích = WEB (IP thật) vì DNAT đã đổi đích trước khi xét rule. Chỉ HTTP + HTTPS.', cmds: ['rule add WAN-vao-WEB from=WAN to=DMZ src=any dst=WEB svc=HTTP,HTTPS action=accept'] },
+      { dev: 'fw', raw: true, title: '1. IP host WEB, WEB_PUB + NAT rule DNAT', why: 'DNAT đổi đích 203.0.113.10 → 172.16.1.10. Trên máy thật nên thêm 203.0.113.10 làm alias của cổng WAN để firewall trả ARP cho IP này; lab làm sẵn việc đó.', cmds: ['obj WEB 172.16.1.10', 'obj WEB_PUB 203.0.113.10', 'nat add WEB-PUBLISH type=dnat ext=203.0.113.10 int=WEB'] },
+      { dev: 'fw', raw: true, title: '2. Firewall rule WAN → DMZ tới WEB_PUB', why: 'Destination network = WEB_PUB vì Sophos so địa chỉ của gói gốc, chưa đổi. Destination zone = DMZ vì zone tính theo nơi gói sẽ tới sau DNAT. Giống Palo Alto (PA02). Chỉ HTTP + HTTPS.', cmds: ['rule add WAN-vao-WEB from=WAN to=DMZ src=any dst=WEB_PUB svc=HTTP,HTTPS action=accept'] },
     ],
     tasks: [
       { text: 'Khách ngoài mở được http/https://203.0.113.10', verify: 'KHACH-NGOAI: telnet 203.0.113.10 80', check: (a) => tcp(a, 'ext', '203.0.113.10', 80) && tcp(a, 'ext', '203.0.113.10', 443) },
       { text: 'SSH vào WEB từ Internet bị chặn', verify: 'telnet 203.0.113.10 22', check: (a) => !tcp(a, 'ext', '203.0.113.10', 22) },
-      { text: 'Rule WAN → DMZ dùng đích WEB (IP thật), không dùng "any"', verify: 'Rules and policies', check: (a) => (a.d('fw').gfw?.cand.rules || []).some((r) => r.from.includes('WAN') && r.action === 'accept' && r.dst.includes('WEB')) && !(a.d('fw').gfw?.cand.rules || []).some((r) => r.from.includes('WAN') && r.action === 'accept' && r.dst.includes('any')) },
+      { text: 'Rule WAN → DMZ dùng đích là IP public (WEB_PUB), không dùng "any"', verify: 'Rules and policies', check: (a) => (a.d('fw').gfw?.cand.rules || []).some((r) => r.from.includes('WAN') && r.action === 'accept' && !r.dst.includes('any')) && !(a.d('fw').gfw?.cand.rules || []).some((r) => r.from.includes('WAN') && r.action === 'accept' && r.dst.includes('any')) },
       { text: 'Nhân viên vẫn ra Internet và vào WEB', verify: 'PC-IN: telnet 8.8.8.8 80', check: (a) => tcp(a, 'pin', '8.8.8.8', 80) && tcp(a, 'pin', '172.16.1.10', 80) },
-      quiz('Rule cho khách vào web sau DNAT trên Sophos đặt đích là gì?', ['WEB (172.16.1.10) — rule xét sau DNAT', '203.0.113.10', 'any', 'IP cổng WAN'], 0),
+      quiz('Rule cho khách vào web sau DNAT trên Sophos đặt đích là gì?', ['Địa chỉ đích là IP public 203.0.113.10, zone đích là DMZ', 'Địa chỉ đích là 172.16.1.10, zone đích là DMZ', 'Địa chỉ đích là 172.16.1.10, zone đích là WAN', 'any, zone nào cũng được'], 0, 'Địa chỉ trước NAT, zone sau NAT: giống Palo Alto. FortiGate thì ghi object VIP, còn ASA 8.3+ và pfSense ghi IP thật.'),
     ],
-    hints: ['Tab "NAT" → DNAT: IP ngoài 203.0.113.10 → máy trong WEB.', 'Tab "Rules and policies": Source zone WAN, Destination zone DMZ, Destination WEB.'],
+    hints: ['Tab "NAT" → DNAT: IP ngoài 203.0.113.10 → máy trong WEB.', 'Tab "Rules and policies": Source zone WAN, Destination zone DMZ, Destination WEB_PUB (IP public).'],
   },
 
   // =====================================================================
@@ -414,7 +414,7 @@ export const SEC_LABS = [
       'rule add Test-chan-tam src=LAN_NET dst=any svc=any action=drop', 'rule add LAN-ra-Internet src=LAN_NET dst=any svc=HTTP,HTTPS,DNS,PING action=accept', 'rule add WEB-IN src=any dst=WEB svc=HTTP,HTTPS action=accept', 'install', 'nat add HIDE-LAN type=snat from=any to=external src=LAN_NET']]],
     guide: [
       { dev: 'fw', raw: true, title: '1. Rule "Test-chan-tam" (Drop) đứng trên cùng', why: 'Rule 1 chặn mọi traffic từ LAN_NET nên rule 2 không bao giờ được xét. Xoá (hoặc tắt) rule thử nghiệm.', cmds: ['rule del Test-chan-tam'] },
-      { dev: 'fw', raw: true, title: '2. Thiếu Static NAT cho WEB', why: 'Rule WEB-IN có nhưng không có NAT tĩnh 203.0.113.10 → 172.16.1.10 → khách gõ IP public không tới được server.', cmds: ['nat add WEB-STATIC type=dnat ext=203.0.113.10 int=WEB'] },
+      { dev: 'fw', raw: true, title: '2. Thiếu Static NAT cho WEB', why: 'Rule WEB-IN có nhưng không có NAT tĩnh 203.0.113.10 → 172.16.1.10 → khách gõ IP public không tới được server. Ở đây coi như Static NAT khai ngay trong object WEB (automatic NAT) nên rule ghi WEB là khớp. Nếu tự viết NAT thủ công thì rule phải cho phép IP public, và phải tự khai proxy ARP.', cmds: ['nat add WEB-STATIC type=dnat ext=203.0.113.10 int=WEB'] },
       { dev: 'fw', raw: true, title: '3. Install Policy', why: 'Hide NAT ca trước thêm chưa cài + các sửa đổi vừa rồi → chỉ có tác dụng sau Install Policy.', cmds: ['install'] },
     ],
     tasks: [

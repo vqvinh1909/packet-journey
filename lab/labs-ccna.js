@@ -672,7 +672,7 @@ export const CCNA_LABS = [
       ['redge', cfg('interface g0/0', 'ip address 10.0.99.2 255.255.255.252', 'no shutdown', 'interface g0/1', 'ip address 8.8.8.1 255.255.255.0', 'no shutdown', 'exit', 'ip route 192.168.0.0 255.255.0.0 10.0.99.1')],
     ],
     guide: [
-      { dev: 'core', title: '1. VLAN + trunk xuống access', why: 'Core phải có VLAN thì mới chuyển frame của VLAN đó; G0/1–2 làm trunk để chở VLAN 10/20 từ 2 switch access.', cmds: ['vlan 10', 'vlan 20', 'vlan 99', 'exit', 'interface range g0/1 - 2', 'switchport mode trunk'] },
+      { dev: 'core', title: '1. VLAN + trunk xuống access', why: 'Core phải có VLAN thì mới chuyển frame của VLAN đó; G0/1–2 làm trunk để chở VLAN 10/20 từ 2 switch access. Switch 3560 thật phải gõ "switchport trunk encapsulation dot1q" trước, không thì IOS từ chối "switchport mode trunk".', cmds: ['vlan 10', 'vlan 20', 'vlan 99', 'exit', 'interface range g0/1 - 2', 'switchport trunk encapsulation dot1q', 'switchport mode trunk'] },
       { dev: 'core', title: '2. Bật định tuyến + SVI gateway', why: '"ip routing" biến switch thành router; mỗi SVI là gateway của 1 VLAN — định tuyến ngay trong core, không cần router-on-a-stick.', cmds: ['ip routing', 'interface vlan 10', 'ip address 192.168.10.1 255.255.255.0', 'no shutdown', 'interface vlan 20', 'ip address 192.168.20.1 255.255.255.0', 'no shutdown'] },
       { dev: 'core', title: '3. Uplink lên R-EDGE + default route', why: 'G0/3 đặt access VLAN 99, SVI Vlan99 là đầu nối /30 với R-EDGE; default route đẩy mọi đích lạ ra Internet.', cmds: ['interface g0/3', 'switchport mode access', 'switchport access vlan 99', 'interface vlan 99', 'ip address 10.0.99.1 255.255.255.252', 'no shutdown', 'exit', 'ip route 0.0.0.0 0.0.0.0 10.0.99.2'] },
       { dev: 'core', title: '4. DHCP ngay trên core', why: 'Core vừa là gateway vừa cấp IP; loại trừ .1–.10 cho thiết bị mạng.', cmds: ['ip dhcp excluded-address 192.168.10.1 192.168.10.10', 'ip dhcp excluded-address 192.168.20.1 192.168.20.10', 'ip dhcp pool V10', 'network 192.168.10.0 255.255.255.0', 'default-router 192.168.10.1', 'dns-server 8.8.8.8', 'ip dhcp pool V20', 'network 192.168.20.0 255.255.255.0', 'default-router 192.168.20.1', 'dns-server 8.8.8.8'] },
@@ -844,7 +844,7 @@ export const CCNA_LABS = [
   {
     id: 'B10', group: 'c2', lesson: 'Ch.2 · Bài 10 — Nâng cấp OS cho router Cisco', lessonPath: P.b11, level: 3, kind: 'config',
     title: 'Nâng cấp IOS R-BR từ 15.1(4)M4 lên 15.7(3)M8 qua TFTP',
-    story: 'Change request #CR-2026-118: nâng IOS R-BR lên c2900-universalk9-mz.SPA.157-3.M8.bin (MD5 do Cisco công bố: 4b0e7c4e41f9b2bd3a9d8f6e1e5d7c21) đang có trên TFTP server 10.0.0.100. Quy trình chuẩn: chép vào flash → verify MD5 → boot system trỏ file mới → LƯU cấu hình → reload → kiểm tra version và kết nối.',
+    story: 'Change request #CR-2026-118: nâng IOS R-BR lên c2900-universalk9-mz.SPA.157-3.M8.bin (MD5 giả định cho bài lab, máy thật thì lấy ở trang tải của Cisco: 4b0e7c4e41f9b2bd3a9d8f6e1e5d7c21) đang có trên TFTP server 10.0.0.100. Quy trình chuẩn: chép vào flash → verify MD5 → boot system trỏ file mới → LƯU cấu hình → reload → kiểm tra version và kết nối.',
     build: () => makeNet([
       router('r', 'R-BR', 500, 110, ['g0/0']),
       sw('sw', 'SW-MGMT', 500, 240, ['fa0/1', 'fa0/2', 'g0/1']),

@@ -99,7 +99,8 @@ export function build() {
   sim.emit({ kind: 'process', side: 'inspect', activeLayer: 7,
     titleVi: 'Nếu RA đặt M=1 → dùng DHCPv6 (stateful)',
     explanationVi: 'Khi admin muốn QUẢN LÝ địa chỉ tập trung (ghi sổ ai nhận gì), RA đặt M=1. Host chuyển sang DHCPv6: giống DORA của IPv4 nhưng tên khác — ' +
-      'Solicit → Advertise → Request → Reply, chạy trên UDP 546/547.',
+      'Solicit → Advertise → Request → Reply, chạy trên UDP 546/547. DHCPv6 không cấp default gateway: host vẫn lấy gateway từ RA. ' +
+      'Còn cờ O=1 (với M=0) nghĩa là host tự đặt địa chỉ, chỉ hỏi DHCPv6 để lấy thông tin khác như DNS.',
     lesson: LESSON });
 
   const XID = 0xabcdef;

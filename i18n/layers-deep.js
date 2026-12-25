@@ -63,7 +63,7 @@ export const DEEP = {
     fig: [
       { type: 'seq', title: 'Bắt tay 3 bước', a: 'Máy bạn', b: 'Máy chủ', msgs: [['>', 'SYN, số của tôi là 100'], ['<', 'SYN-ACK, số của tôi là 300, chờ 101'], ['>', 'ACK, chờ 301']] },
       { type: 'seq', title: 'Mất một đoạn, TCP gửi lại', a: 'Bên gửi', b: 'Bên nhận', msgs: [['>', 'Đoạn 1: byte 1 đến 1000'], ['x', 'Đoạn 2: byte 1001 đến 2000 (mất)'], ['>', 'Đoạn 3: byte 2001 đến 3000'], ['<', 'ACK 1001: vẫn chờ byte 1001'], ['>', 'Gửi lại đoạn 2'], ['<', 'ACK 3001: đã đủ tới byte 3000']] },
-      { type: 'fields', title: 'Header TCP, mỗi hàng 32 bit', rows: [[['Source port', 16], ['Destination port', 16]], [['Sequence number', 32]], [['Acknowledgment number', 32]], [['Offset', 8], ['Flags', 8], ['Window', 16]], [['Checksum', 16], ['Urgent pointer', 16]]] },
+      { type: 'fields', title: 'Header TCP, mỗi hàng 32 bit', rows: [[['Source port', 16], ['Destination port', 16]], [['Sequence number', 32]], [['Acknowledgment number', 32]], [['Offset, dự phòng', 8], ['Flags', 8], ['Window', 16]], [['Checksum', 16], ['Urgent pointer', 16]]] },
       { type: 'fields', title: 'Header UDP, mỗi hàng 32 bit', rows: [[['Source port', 16], ['Destination port', 16]], [['Length', 16], ['Checksum', 16]]] },
     ],
     deep: [
@@ -86,7 +86,7 @@ export const DEEP = {
   osi3: {
     fig: [
       { type: 'path', title: 'IP giữ nguyên, MAC đổi ở mỗi chặng', nodes: ['PC 192.168.1.10', 'Router', 'Máy chủ 10.0.0.5'], legs: [['IP: 192.168.1.10 → 10.0.0.5', 'MAC: PC → Router', 'TTL 64'], ['IP: 192.168.1.10 → 10.0.0.5', 'MAC: Router → Máy chủ', 'TTL 63']] },
-      { type: 'fields', title: 'Header IPv4, mỗi hàng 32 bit', rows: [[['Ver', 4], ['IHL', 4], ['DSCP, ECN', 8], ['Total length', 16]], [['Identification', 16], ['Flags', 4], ['Fragment offset', 12]], [['TTL', 8], ['Protocol', 8], ['Header checksum', 16]], [['Source IP', 32]], [['Destination IP', 32]]] },
+      { type: 'fields', title: 'Header IPv4, mỗi hàng 32 bit', rows: [[['Ver', 4], ['IHL', 4], ['DSCP, ECN', 8], ['Total length', 16]], [['Identification', 16], ['Flags', 3], ['Fragment offset', 13]], [['TTL', 8], ['Protocol', 8], ['Header checksum', 16]], [['Source IP', 32]], [['Destination IP', 32]]] },
     ],
     deep: [
       ['Cùng mạng hay khác mạng', 'Trước khi gửi, máy so phần mạng của IP đích với của mình bằng subnet mask. Cùng mạng thì gửi thẳng. Khác mạng thì gửi cho default gateway: IP đích vẫn là máy đích, nhưng MAC đích là của gateway.'],
@@ -107,7 +107,7 @@ export const DEEP = {
   },
   osi2: {
     fig: [
-      { type: 'seq', title: 'ARP: biết IP, hỏi MAC', a: 'PC', b: 'Gateway 192.168.1.1', msgs: [['>', 'Gửi mọi máy: ai có IP 192.168.1.1?'], ['<', 'Trả lời riêng PC: tôi, MAC 00:1a:2b:3c:4d:5e'], ['>', 'Gửi khung tới 00:1a:2b:3c:4d:5e']] },
+      { type: 'seq', title: 'ARP: biết IP, hỏi MAC', a: 'PC', b: 'Gateway 192.168.1.1', msgs: [['>', 'Gửi mọi máy: ai có IP 192.168.1.1?'], ['<', 'Trả lời riêng PC: tôi, MAC 00:1a:2b:3c:00:01'], ['>', 'Gửi khung tới 00:1a:2b:3c:00:01']] },
       { type: 'fields', title: 'Khung Ethernet II (số byte xem ở thẻ Tra cứu)', rows: [[['Dest MAC', 6], ['Source MAC', 6], ['802.1Q', 4], ['Type', 4], ['Data (gói IP)', 9], ['FCS', 4]]] },
     ],
     deep: [

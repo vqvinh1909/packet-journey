@@ -70,7 +70,7 @@ export function build() {
   sim.emit({ kind: 'process', atDevice: 'r2', side: 'inspect', activeLayer: 3,
     titleVi: 'ABR sinh LSA Type 3 (Summary) để nối vùng', packet: h2,
     overlay: { badges: { r2: 'ABR' } },
-    explanationVi: 'ABR KHÔNG đẩy chi tiết LSDB vùng này sang vùng kia. Thay vào đó nó tạo LSA Type 3 (Summary) tóm tắt các mạng của Area 1 để quảng bá vào Area 0 (và ngược lại). ' +
+    explanationVi: 'ABR KHÔNG đẩy chi tiết LSDB vùng này sang vùng kia. Thay vào đó nó tạo LSA Type 3 (Summary) nêu các mạng của Area 1 để quảng bá vào Area 0 (và ngược lại). Tên là Summary nhưng ABR KHÔNG tự gộp mạng: mỗi mạng một LSA Type 3, muốn gộp phải gõ lệnh `area ... range`. ' +
       'Nhờ vậy R1 biết đường tới mạng của Area 1 mà không cần biết topo chi tiết bên đó.',
     lesson: LESSON });
 
@@ -85,7 +85,7 @@ export function build() {
   sim.emit({ kind: 'process', atDevice: 'r1', side: 'inspect', activeLayer: 3,
     titleVi: 'Kết quả: R1 học mạng Area 1 qua ABR',
     overlay: { links: { a0: { cls: 'root-path' }, a1: { cls: 'root-path' } }, badges: { r2: 'ABR' } },
-    explanationVi: 'R1 chạy SPF trong Area 0 (chi tiết), còn mạng bên Area 1 đến dưới dạng tuyến tóm tắt qua ABR. Chia vùng giúp mạng lớn hội tụ nhanh và ổn định hơn. ' +
+    explanationVi: 'R1 chạy SPF trong Area 0 (chi tiết), còn mạng bên Area 1 đến dưới dạng tuyến liên vùng (O IA) qua ABR. Chia vùng giúp mạng lớn hội tụ nhanh và ổn định hơn. ' +
       '(Đơn giản hóa: app mô tả trao đổi LSA bằng lời; gói Hello ở trên là byte thật.)',
     lesson: LESSON });
 

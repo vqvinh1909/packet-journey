@@ -209,7 +209,7 @@ export function makeLinux({ net, R, sshConnect, iosRun, iosConfig }) {
     const [user, pw] = String(flag('-u') || '').split(':');
     if (t.users?.[user]?.pw !== pw || (t.users[user].priv ?? 1) < 15) return res(401, 'Unauthorized', { errors: { error: [{ 'error-tag': 'access-denied' }] } });
     const p = decodeURIComponent(path.replace(/^\/restconf\/data\/?/, ''));
-    const ifJson = (n, f) => ({ name: N.longIf(n), type: 'iana-if-type:ethernetCsmacd', enabled: !f.shutdown, 'ietf-ip:ipv4': f.ip ? { address: [{ ip: f.ip, netmask: N.prefixToMask(f.prefix) }] } : {} });
+    const ifJson = (n, f) => ({ name: N.longIf(n), type: `iana-if-type:${n.startsWith('lo') ? 'softwareLoopback' : 'ethernetCsmacd'}`, enabled: !f.shutdown, 'ietf-ip:ipv4': f.ip ? { address: [{ ip: f.ip, netmask: N.prefixToMask(f.prefix) }] } : {} });
     if (p === 'Cisco-IOS-XE-native:native/hostname' && method === 'GET') return res(200, 'OK', { 'Cisco-IOS-XE-native:hostname': t.name });
     if (p === 'ietf-interfaces:interfaces' && method === 'GET') return res(200, 'OK', { 'ietf-interfaces:interfaces': { interface: Object.entries(t.ifaces || {}).map(([n, f]) => ifJson(n, f)) } });
     const m = p.match(/^ietf-interfaces:interfaces\/interface=(.+)$/);
@@ -228,7 +228,8 @@ export function makeLinux({ net, R, sshConnect, iosRun, iosConfig }) {
     if (a) { t.ifaces[ifn].ip = a.ip; t.ifaces[ifn].prefix = N.maskToPrefix(a.netmask); }
     return fresh ? res(201, 'Created') : R(['HTTP/1.1 204 No Content'], { ...x, ok: true });
   }
-  function curl(d, w) {
+  function curl(d, w0) {
+    const w = w0.join(' ').match(/(?:[^\s"']|"[^"]*"|'[^']*')+/g).map((x) => x.replace(/^(["'])(.*)\1$/, '$2')); // -H "a: b" giữ 1 từ
     const url = w.slice(1).find((x, i, a) => !x.startsWith('-') && !['-u', '-X', '-d', '-H', '--data'].includes(a[i - 1]));
     const m = String(url || '').match(/^(?:(https?):\/\/)?([^/:]+)(?::(\d+))?/i);
     if (!m) return R(['curl: try \'curl <url>\'']);

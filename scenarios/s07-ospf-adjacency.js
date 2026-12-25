@@ -108,7 +108,7 @@ export function build() {
     overlay: elected,
     explanationVi:
       'DROther chỉ lập adjacency ĐẦY ĐỦ với DR và BDR (gửi tới 224.0.0.6 = AllDRouters). Trình tự: ' +
-      'ExStart → trao DBD (mô tả LSDB) → LSR (xin LSA thiếu) → LSU (gửi LSA) → Loading → FULL. ' +
+      'ExStart (chọn Master) → Exchange (trao DBD mô tả LSDB) → Loading (LSR xin LSA thiếu, LSU gửi LSA) → FULL. ' +
       '(Đơn giản hóa: app mô tả các bước này bằng lời, gói Hello ở trên là byte thật.)',
     lesson: LESSON,
   });

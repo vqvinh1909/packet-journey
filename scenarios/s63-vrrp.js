@@ -49,7 +49,7 @@ export function build() {
   sim.emit({ kind: 'process', atDevice: 'r1', side: 'inspect', activeLayer: 3,
     titleVi: 'Cấu hình: cùng nhóm 10, cùng IP ảo, R1 ưu tiên cao hơn',
     tables: { list: { title: 'Cấu hình', cols: ['R1', 'R2'], rows: [['vrrp 10 ip 10.1.1.254', 'vrrp 10 ip 10.1.1.254'], ['vrrp 10 priority 120', '(mặc định 100)'], ['(preempt bật sẵn)', '(preempt bật sẵn)']] } },
-    explanationVi: 'Mọi máy trỏ gateway về 10.1.1.254, một IP không thuộc riêng router nào. Router đang làm Master trả lời thay cho IP đó. VRRP là chuẩn mở (RFC 3768/5798), chạy được giữa router Cisco và hãng khác; HSRP (s13) là của Cisco.',
+    explanationVi: 'Mọi máy trỏ gateway về 10.1.1.254, một IP không thuộc riêng router nào. Router đang làm Master trả lời thay cho IP đó. VRRP là chuẩn mở (RFC 3768/5798, bản mới nhất là RFC 9568 gọi Master là Active Router), chạy được giữa router Cisco và hãng khác; HSRP (s13) là của Cisco.',
     lesson: LESSON });
 
   const a1 = adv(R1, R1.prio, 0x6301);
@@ -88,7 +88,7 @@ export function build() {
 
   sim.emit({ kind: 'process', atDevice: 'r1', side: 'inspect', activeLayer: 3,
     titleVi: 'R1 khởi động lại: lấy lại vai Master ngay (preempt mặc định bật)',
-    tables: { list: { title: 'VRRP và HSRP', cols: ['', 'VRRP', 'HSRP'], rows: [['Chuẩn', 'IETF (RFC 3768, 5798)', 'Cisco'], ['Vai', 'Master / Backup', 'Active / Standby'], ['Gửi tới', '224.0.0.18, IP protocol 112', '224.0.0.2, UDP 1985'], ['MAC ảo', '00:00:5e:00:01:XX', '00:00:0c:07:ac:XX'], ['Preempt mặc định', 'bật', 'tắt'], ['IP ảo trùng IP thật', 'được (priority 255)', 'không']] } },
+    tables: { list: { title: 'VRRP và HSRP', cols: ['', 'VRRP', 'HSRP'], rows: [['Chuẩn', 'IETF (RFC 3768, 5798, 9568)', 'Cisco'], ['Vai', 'Master / Backup', 'Active / Standby'], ['Gửi tới', '224.0.0.18, IP protocol 112', '224.0.0.2, UDP 1985'], ['MAC ảo', '00:00:5e:00:01:XX', '00:00:0c:07:ac:XX'], ['Preempt mặc định', 'bật', 'tắt'], ['IP ảo trùng IP thật', 'được (priority 255)', 'không']] } },
     decision: {
       question: 'R1 (priority 120) lên lại trong khi R2 đang là Master. Với cấu hình mặc định, ai làm Master?',
       options: ['R2 giữ vai', 'R1 giành lại vì preempt bật sẵn trong VRRP', 'Cả hai cùng Master', 'Không ai'],

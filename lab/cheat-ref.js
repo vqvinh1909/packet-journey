@@ -72,7 +72,7 @@ export const CHEAT_REF = [
     ['IaaS', 'Thuê máy chủ, mạng, lưu trữ'], ['PaaS', 'Thuê nền tảng để chạy ứng dụng'], ['SaaS', 'Dùng phần mềm qua mạng'], ['Public, private, hybrid', 'Cloud công cộng, riêng, hoặc kết hợp'],
   ]),
   S('Nền tảng', 'Cáp đồng, cáp quang và lỗi thường gặp', ['Mục', 'Chi tiết'], [
-    ['Cáp đồng Cat5e, Cat6', '100 m, tối đa 1 Gbps. Cat6a đạt 10 Gbps ở 100 m'], ['Quang đa mode', 'Lõi lớn, cự ly ngắn trong toà nhà'], ['Quang đơn mode', 'Lõi nhỏ, cự ly xa'], ['Sơ đồ chân', 'T568A, T568B. Hai đầu giống nhau là cáp thẳng'],
+    ['Cáp đồng Cat5e, Cat6', '1 Gbps ở 100 m. Cat6 chạy được 10 Gbps nhưng chỉ khoảng 55 m, bó nhiều cáp sát nhau thì có khi chỉ 37 m, Cat6a đạt 10 Gbps ở 100 m'], ['Quang đa mode', 'Lõi lớn, cự ly ngắn trong toà nhà'], ['Quang đơn mode', 'Lõi nhỏ, cự ly xa'], ['Sơ đồ chân', 'T568A, T568B. Hai đầu giống nhau là cáp thẳng'],
     ['Collision', 'Do half duplex hoặc lệch duplex. CSMA/CD chỉ dùng ở half duplex'], ['Lệch duplex', 'Bên half có late collision, bên full có CRC và runt'], ['Lệch tốc độ', 'Cổng thường down/down vì không thương lượng được'], ['Sai loại quang', 'Module SFP và loại sợi phải khớp, kiểm tra bằng show interfaces transceiver'], ['Tín hiệu quang yếu', 'Đầu nối bẩn, cáp gãy, vượt cự ly'],
   ]),
   // ---------- Địa chỉ IP ----------
@@ -220,7 +220,7 @@ export const CHEAT_REF = [
   ]),
   S('Switching', 'VACL, protected port, gắn thẻ native', CMD, [
     ['vlan access-map LOC 10', 'Tạo VACL, lọc cả lưu lượng trong cùng VLAN'], ['match ip address 101', 'Chọn lưu lượng bằng ACL'], ['action drop', 'Hành động, cũng có thể là forward'], ['vlan filter LOC vlan-list 10', 'Áp VACL lên VLAN'], ['show vlan access-map', 'Xem VACL'], ['mac access-list extended MAC1', 'ACL tầng 2 theo MAC'], ['switchport protected', 'Các cổng protected không nói chuyện với nhau, chỉ trên cùng switch'], ['vlan dot1q tag native', 'Gắn thẻ cả native VLAN, chống nhảy VLAN'],
-  ]),
+  ], 'VACL có deny ngầm cho loại gói đã được lọc. Nếu dòng 10 là drop thì phải thêm dòng 20 của cùng access-map với action forward, không thì cả VLAN mất mạng.'),
   S('Switching', 'RSTP chi tiết', ['Mục', 'Ý nghĩa'], [
     ['Trạng thái', 'Discarding, Learning, Forwarding'], ['Vai trò', 'Root, Designated, Alternate, Backup'], ['Cổng edge', 'Nối máy, vào Forwarding ngay như PortFast'], ['Cổng point-to-point', 'Full duplex, dùng được bắt tay nhanh'], ['Cổng shared', 'Half duplex, quay về tốc độ của STP cũ'], ['Proposal, Agreement', 'Hai switch bắt tay qua BPDU, cổng lên Forwarding ngay, không chờ timer'], ['Phát hiện đứt', 'Mất 3 BPDU, tức 6 giây'], ['Thông báo thay đổi', 'Mọi switch gửi TC, không cần gửi tới root trước'],
   ]),
@@ -230,7 +230,7 @@ export const CHEAT_REF = [
   S('Switching', 'Lệnh bộ công cụ STP', CMD, [
     ['spanning-tree portfast default', 'Bật PortFast cho mọi cổng access'], ['spanning-tree portfast trunk', 'PortFast cho trunk nối máy chủ'], ['spanning-tree bpduguard default', 'BPDU Guard cho mọi cổng PortFast'], ['spanning-tree bpdufilter enable', 'BPDU Filter trên cổng'], ['spanning-tree loopguard default', 'Loop Guard toàn switch'], ['spanning-tree uplinkfast', 'Bật UplinkFast'], ['spanning-tree backbonefast', 'Bật BackboneFast'], ['spanning-tree cost 10', 'Đổi cost của cổng'], ['spanning-tree vlan 10 port-priority 64', 'Đổi priority của cổng'],
     ['udld port aggressive', 'UDLD trên cổng, tắt cổng khi một chiều'], ['show udld neighbors', 'Xem láng giềng UDLD'], ['errdisable recovery cause bpduguard', 'Tự mở lại cổng err-disabled'], ['errdisable recovery interval 300', 'Sau 300 giây'], ['show interfaces status err-disabled', 'Xem cổng bị tắt và lý do'], ['debug spanning-tree events', 'Xem thay đổi STP'],
-  ]),
+  ], 'IOS đời mới viết PortFast có thêm chữ edge, như spanning-tree portfast edge trunk.'),
   S('Switching', 'Flex Links và switching tầng 3', ['Tên', 'Ý nghĩa'], [
     ['Flex Links', 'Cặp cổng dự phòng không cần STP. Lệnh: switchport backup interface g0/2'], ['Process switching', 'CPU xử lý từng gói, chậm nhất'], ['Fast switching', 'CPU xử lý gói đầu rồi lưu cache'], ['CEF', 'Tính sẵn bảng trước khi có gói'], ['FIB', 'Bản sao bảng định tuyến để chuyển gói'], ['Bảng adjacency', 'Thông tin tầng 2 của next-hop'], ['TCAM', 'Bộ nhớ tra cứu rất nhanh của switch, chứa FIB, ACL'], ['show adjacency', 'Xem bảng adjacency'],
   ]),
@@ -359,13 +359,13 @@ export const CHEAT_REF = [
     ['Inside local', 'IP thật của máy trong'], ['Inside global', 'IP công cộng đại diện cho máy trong'], ['Outside local', 'IP của máy ngoài nhìn từ bên trong'], ['Outside global', 'IP thật của máy ngoài'], ['SNAT', 'Đổi địa chỉ nguồn'], ['DNAT', 'Đổi địa chỉ đích, dùng để mở dịch vụ ra ngoài'], ['PAT', 'Nhiều IP dùng chung một IP công cộng, phân biệt bằng cổng'],
   ]),
   S('Dịch vụ IP', 'FHRP', ['Giao thức', 'Chuẩn', 'Vai trò', 'Đặc điểm'], [
-    ['HSRP', 'Cisco', 'Active, Standby', 'UDP 1985, MAC ảo 0000.0C07.ACxx (v1)'], ['VRRP', 'RFC 5798', 'Master, Backup', 'IP 112, mặc định có preempt'], ['GLBP', 'Cisco', 'AVG, AVF', 'Nhiều gateway cùng chia tải'],
+    ['HSRP', 'Cisco', 'Active, Standby', 'UDP 1985, MAC ảo 0000.0C07.ACxx (v1)'], ['VRRP', 'RFC 9568, thay RFC 5798', 'Master (bản mới gọi là Active), Backup', 'IP 112, mặc định có preempt'], ['GLBP', 'Cisco', 'AVG, AVF', 'Nhiều gateway cùng chia tải'],
   ]),
   S('Dịch vụ IP', 'Cấu hình HSRP', CMD, [
     ['standby 1 ip 192.168.1.1', 'Đặt IP ảo'], ['standby 1 priority 110', 'Priority cao hơn thành Active, mặc định 100'], ['standby 1 preempt', 'Cho phép giành lại Active'], ['standby 1 track g0/1 20', 'Giảm priority khi cổng WAN đứt'], ['standby version 2', 'Dùng HSRPv2'], ['show standby brief', 'Xem trạng thái'],
   ]),
   S('Dịch vụ IP', 'NTP, SNMP, Syslog', CMD, [
-    ['ntp server 10.0.0.5', 'Lấy giờ từ server'], ['ntp master 3', 'Làm nguồn giờ, stratum 3'], ['clock timezone ICT 7', 'Đặt múi giờ'], ['service timestamps log datetime msec', 'Log có giờ chính xác'], ['snmp-server community public RO', 'SNMP v2c chỉ đọc'], ['snmp-server host 10.0.0.9 version 2c public', 'Nơi nhận trap'], ['snmp-server group G1 v3 priv', 'Nhóm SNMPv3 có mã hoá'], ['logging host 10.0.0.9', 'Gửi log tới server'], ['logging trap warnings', 'Gửi từ mức 4 trở xuống'],
+    ['ntp server 10.0.0.5', 'Lấy giờ từ server'], ['ntp master 3', 'Làm nguồn giờ, stratum 3'], ['clock timezone ICT 7', 'Đặt múi giờ'], ['service timestamps log datetime msec', 'Log có giờ chính xác'], ['snmp-server community public RO', 'SNMP v2c chỉ đọc'], ['snmp-server host 10.0.0.9 version 2c public', 'Nơi nhận trap'], ['snmp-server group G1 v3 priv', 'Nhóm SNMPv3 có mã hoá'], ['logging host 10.0.0.9', 'Gửi log tới server'], ['logging trap warnings', 'Gửi mức 0 đến 4, từ emergency tới warning'],
   ]),
   S('Dịch vụ IP', 'Mức Syslog', ['Mức', 'Tên', 'Ý nghĩa'], [
     ['0', 'Emergency', 'Hệ thống không dùng được'], ['1', 'Alert', 'Phải xử lý ngay'], ['2', 'Critical', 'Tình trạng nghiêm trọng'], ['3', 'Error', 'Lỗi'], ['4', 'Warning', 'Cảnh báo'], ['5', 'Notification', 'Bình thường nhưng đáng chú ý'], ['6', 'Informational', 'Thông tin'], ['7', 'Debug', 'Gỡ lỗi'],
@@ -410,7 +410,7 @@ export const CHEAT_REF = [
     ['Chuẩn', 'Mở', 'Cisco phát triển, đã có RFC 8907'], ['Vận chuyển', 'UDP 1812/1813', 'TCP 49'], ['Mã hoá', 'Chỉ mật khẩu', 'Toàn bộ nội dung'], ['Chức năng AAA', 'Gộp xác thực và phân quyền', 'Tách riêng từng phần'], ['Dùng cho', 'Truy cập mạng, 802.1X', 'Quản trị thiết bị'],
   ]),
   S('Bảo mật', 'Cấu hình AAA', CMD, [
-    ['aaa new-model', 'Bật AAA'], ['aaa authentication login default group radius local', 'Xác thực qua RADIUS, dự phòng cục bộ'], ['aaa authorization exec default local', 'Phân quyền'], ['aaa accounting exec default start-stop group radius', 'Ghi nhận phiên'], ['radius server R1', 'Khai báo server'], ['dot1x system-auth-control', 'Bật 802.1X toàn switch'], ['authentication port-control auto', 'Bật 802.1X trên cổng'],
+    ['aaa new-model', 'Bật AAA'], ['aaa authentication login default group radius local', 'Xác thực qua RADIUS, dự phòng cục bộ'], ['aaa authorization exec default local', 'Phân quyền'], ['aaa accounting exec default start-stop group radius', 'Ghi nhận phiên'], ['radius server R1', 'Khai báo server'], ['aaa authentication dot1x default group radius', 'Cho 802.1X hỏi RADIUS'], ['dot1x system-auth-control', 'Bật 802.1X toàn switch'], ['authentication port-control auto', 'Trên cổng: chỉ mở khi xác thực xong'], ['dot1x pae authenticator', 'Trên cổng: đóng vai authenticator. Có bản IOS tự thêm, có bản không, nên cứ gõ rõ'],
   ], '802.1X có 3 vai: supplicant là máy người dùng, authenticator là switch, authentication server là RADIUS.'),
   S('Bảo mật', 'Khái niệm và tấn công', ['Tên', 'Ý nghĩa'], [
     ['CIA', 'Bảo mật, toàn vẹn, sẵn sàng'], ['Phishing', 'Lừa lấy thông tin qua giả mạo'], ['DoS/DDoS', 'Làm quá tải dịch vụ'], ['MITM', 'Xen vào giữa hai bên, thường qua ARP giả'], ['VLAN hopping', 'Nhảy VLAN bằng DTP hoặc gắn hai thẻ'], ['MAC flooding', 'Làm tràn bảng MAC, chống bằng port security'], ['DHCP giả', 'Cấp gateway giả, chống bằng DHCP snooping'],
@@ -429,7 +429,7 @@ export const CHEAT_REF = [
   ]),
   // ---------- Không dây ----------
   S('Không dây', 'Chuẩn Wi-Fi', ['Chuẩn', 'Tên', 'Băng tần', 'Tốc độ lý thuyết'], [
-    ['802.11a', '', '5 GHz', '54 Mbps'], ['802.11b', '', '2,4 GHz', '11 Mbps'], ['802.11g', '', '2,4 GHz', '54 Mbps'], ['802.11n', 'Wi-Fi 4', '2,4 và 5 GHz', '600 Mbps'], ['802.11ac', 'Wi-Fi 5', '5 GHz', '6,9 Gbps'], ['802.11ax', 'Wi-Fi 6/6E', '2,4, 5, 6 GHz', '9,6 Gbps'],
+    ['802.11a', '', '5 GHz', '54 Mbps'], ['802.11b', '', '2,4 GHz', '11 Mbps'], ['802.11g', '', '2,4 GHz', '54 Mbps'], ['802.11n', 'Wi-Fi 4', '2,4 và 5 GHz', '600 Mbps'], ['802.11ac', 'Wi-Fi 5', '5 GHz', '6,9 Gbps'], ['802.11ax', 'Wi-Fi 6/6E', '2,4 và 5 GHz, 6E thêm 6 GHz', '9,6 Gbps'], ['802.11be', 'Wi-Fi 7', '2,4, 5, 6 GHz', '46 Gbps'],
   ], 'Ở 2,4 GHz chỉ có kênh 1, 6, 11 không chồng lấn.'),
   S('Không dây', 'Bảo mật và kiến trúc WLAN', ['Tên', 'Ý nghĩa'], [
     ['Open', 'Không mã hoá'], ['WEP', 'Đã bị phá, không dùng'], ['WPA2-PSK', 'AES, khoá dùng chung'], ['WPA2/WPA3-Enterprise', '802.1X và RADIUS, tốt nhất cho doanh nghiệp'], ['WPA3-SAE', 'Thay PSK, chống dò mật khẩu offline'],
@@ -459,7 +459,7 @@ export const CHEAT_REF = [
     ['Dual stack', 'Chạy cả hai, cách được ưu tiên', 'Không cần'], ['Tunnel thủ công 6in4', 'Hai đầu cố định, IP giao thức 41', 'ipv6ip'], ['GRE', 'Thủ công, mang được cả multicast', 'gre ip'], ['6to4', 'Tự động, dùng dải 2002::/16', 'ipv6ip 6to4'], ['ISATAP', 'Máy trong mạng IPv4 nói chuyện IPv6', 'ipv6ip isatap'], ['NAT64', 'Máy chỉ có IPv6 tới máy chỉ có IPv4. NAT-PT là bản cũ đã bỏ', 'Không dùng tunnel'],
   ]),
   S('WAN và VPN', 'Kết nối chi nhánh: PPP, PPPoE', CMD, [
-    ['encapsulation ppp', 'Dùng PPP trên serial, mặc định Cisco là HDLC'], ['ppp authentication chap', 'Xác thực CHAP'], ['interface dialer 1', 'PPPoE: tạo cổng logic'], ['ip address negotiated', 'PPPoE: nhận IP từ nhà mạng'], ['dialer pool 1', 'PPPoE: chọn pool'], ['ppp chap hostname user1', 'PPPoE: tên đăng nhập'], ['ppp chap password matkhau', 'PPPoE: mật khẩu'], ['pppoe-client dial-pool-number 1', 'PPPoE: đặt trên cổng vật lý'], ['ip mtu 1492', 'PPPoE tốn thêm 8 byte'], ['ip tcp adjust-mss 1452', 'Tránh gói TCP bị phân mảnh'], ['show pppoe session', 'Xem phiên'],
+    ['encapsulation ppp', 'Dùng PPP trên serial (mặc định Cisco là HDLC) và trên cổng dialer của PPPoE'], ['ppp authentication chap', 'Xác thực CHAP'], ['interface dialer 1', 'PPPoE: tạo cổng logic'], ['ip address negotiated', 'PPPoE: nhận IP từ nhà mạng'], ['dialer pool 1', 'PPPoE: chọn pool'], ['ppp chap hostname user1', 'PPPoE: tên đăng nhập'], ['ppp chap password matkhau', 'PPPoE: mật khẩu'], ['pppoe-client dial-pool-number 1', 'PPPoE: đặt trên cổng vật lý'], ['ip mtu 1492', 'PPPoE tốn thêm 8 byte'], ['ip tcp adjust-mss 1452', 'Tránh gói TCP bị phân mảnh'], ['show pppoe session', 'Xem phiên'],
   ], 'Chi nhánh cần xét: tốc độ, độ tin cậy, chi phí, đường dự phòng như DSL, cáp, 4G.'),
   S('WAN và VPN', 'Frame Relay, công nghệ cũ', CMD, [
     ['encapsulation frame-relay', 'Bật Frame Relay'], ['frame-relay interface-dlci 102', 'Gán DLCI cho subinterface'], ['frame-relay map ip 10.0.0.2 102 broadcast', 'Ánh xạ tĩnh, broadcast để mang được IGP'], ['show frame-relay pvc', 'Xem PVC'], ['show frame-relay map', 'Xem ánh xạ'],
@@ -480,7 +480,7 @@ export const CHEAT_REF = [
     ['option 150 ip 10.10.50.1', 'DHCP: địa chỉ TFTP cho điện thoại Cisco'], ['dial-peer voice 10 voip', 'Tạo dial-peer'], ['destination-pattern 3...', 'Số gọi khớp, dấu chấm là một chữ số bất kỳ'], ['session target ipv4:10.30.0.1', 'Gửi cuộc gọi tới đâu'], ['session protocol sipv2', 'Dùng SIP thay H.323 mặc định'], ['codec g711ulaw', 'Chọn codec'], ['dtmf-relay rtp-nte', 'Truyền phím bấm'], ['show ephone', 'Xem điện thoại đã đăng ký'], ['show dial-peer voice summary', 'Xem dial-peer'], ['show call active voice brief', 'Xem cuộc gọi đang chạy'], ['debug ccsip messages', 'Xem bản tin SIP'],
   ], 'Viết theo cú pháp IOS phổ biến, chưa chạy trên thiết bị thật, cần router có giấy phép và IOS thoại.'),
   S('Voice', 'Sự cố thoại', ['Dấu hiệu', 'Kiểm tra'], [
-    ['Điện thoại không lên', 'PoE, Voice VLAN, DHCP, option 150, tường lửa tới tổng đài'], ['Đăng ký thất bại', 'Sai mật khẩu, sai địa chỉ tổng đài, mã 401, 403'], ['Gọi không được', 'Mã 404, 488, sai dial-peer, không có codec chung'], ['Nghe một chiều', 'NAT, ACL, tường lửa chặn RTP, thiếu route về'], ['Rè, ngắt quãng', 'Mất gói, jitter, thiếu QoS, lệch duplex'], ['Có tiếng vang', 'Thiết bị đầu cuối, gateway, độ trễ cao'], ['Mất tiếng sau 30 giây', 'ACK không tới, thường do NAT hoặc SIP ALG'],
+    ['Điện thoại không lên', 'PoE, Voice VLAN, DHCP, option 150, tường lửa tới tổng đài'], ['Đăng ký thất bại', 'Sai mật khẩu, sai địa chỉ tổng đài, mã 401, 403'], ['Gọi không được', 'Mã 404, 488, sai dial-peer, không có codec chung'], ['Nghe một chiều', 'NAT, ACL, tường lửa chặn RTP, thiếu route về'], ['Rè, ngắt quãng', 'Mất gói, jitter, thiếu QoS, lệch duplex'], ['Có tiếng vang', 'Thiết bị đầu cuối, gateway, độ trễ cao'], ['Cuộc gọi tự ngắt sau khoảng 30 giây', 'ACK không tới, thường do NAT hoặc SIP ALG'],
   ], 'Mục tiêu: trễ một chiều dưới 150 ms, jitter dưới 30 ms, mất gói dưới 1%. Trong Wireshark dùng Telephony, VoIP Calls.'),
   // ---------- Nâng cao ----------
   S('CCNP nâng cao', 'Thiết kế và ảo hoá', ['Tên', 'Ý nghĩa'], [
@@ -560,7 +560,7 @@ export const CHEAT_REF = [
     ['FlexConnect connected, standalone', 'Còn hoặc mất WLC. Standalone vẫn phục vụ theo cấu hình đã có'],
     ['Local, central switching', 'Dữ liệu ra ngay switch hoặc về WLC'],
     ['Platinum, Gold, Silver, Bronze', 'Thoại, video, mặc định, nền'],
-    ['EF về UP 6, AF41 về UP 5', 'Ánh xạ DSCP sang WMM'],
+    ['EF về UP 6, AF41 về UP 4', 'Ánh xạ DSCP sang WMM theo RFC 8325. Bảng cũ của Cisco đưa AF41 về UP 5, vẫn cùng nhóm video'],
     ['Multicast Direct', 'Đổi multicast thành unicast cho từng máy'],
     ['CWA, LWA', 'Cổng khách trên ISE, hoặc trên WLC'],
     ['CMX, Spaces', 'Định vị đặt tại chỗ, hoặc trên cloud'],
@@ -593,7 +593,7 @@ export const CHEAT_REF = [
     ['SIEM, SOAR, XDR', 'Gom log, tự động xử lý, nối dữ liệu nhiều nguồn'],
     ['CoA', 'ISE đổi quyền phiên đang chạy, UDP 1700 hoặc 3799'],
     ['MAB', 'Dùng MAC làm danh tính, nên kèm profiling'],
-  ], 'Firewall trong Lab là ASA và ZBF, không có FTD.'),
+  ], 'Lab có ASA, ZBF, FortiGate, Sophos, Check Point và pfSense, không có FTD.'),
   S('CCNP nâng cao', 'DCCOR: trung tâm dữ liệu', ['Tên', 'Ý nghĩa'], [
     ['vPC', 'Hai switch như một với máy đấu LACP, cần peer-keepalive và peer-link'],
     ['ACI', 'APIC, tenant, VRF, bridge domain, EPG, contract'],
@@ -659,7 +659,7 @@ export const CHEAT_REF = [
     ['Biên Internet', 'Hai ISP chạy eBGP, cặp firewall Active/Standby'], ['Core', 'Hai router, OSPF Area 0'], ['Distribution', 'Hai switch L3, HSRP hoặc VRRP làm gateway, EtherChannel'], ['Access', 'VLAN theo phòng ban và VLAN quản trị'], ['DMZ', 'Web, mail tách riêng sau firewall'], ['Server', 'Ứng dụng, cơ sở dữ liệu, file'], ['Chi nhánh', 'IPsec site-to-site'], ['Không dây', 'WLC, SSID nội bộ và SSID khách tách VLAN'],
   ]),
   S('Vận hành', 'Lệnh trên máy khách', ['Việc', 'Windows', 'macOS', 'Linux'], [
-    ['Xem IP', 'ipconfig /all', 'ifconfig', 'ip addr'], ['Xem route', 'route print', 'netstat -rn', 'ip route'], ['Xem ARP', 'arp -a', 'arp -a', 'ip neigh'], ['Truy vết', 'tracert', 'traceroute', 'traceroute'], ['Tra DNS', 'nslookup', 'dig, nslookup', 'dig, nslookup'], ['Xin lại DHCP', 'ipconfig /renew', 'sudo ipconfig set en0 DHCP', 'sudo dhclient'], ['Xem Wi-Fi', 'netsh wlan show interfaces', 'wdutil info', 'iw dev wlan0 link'],
+    ['Xem IP', 'ipconfig /all', 'ifconfig', 'ip addr'], ['Xem route', 'route print', 'netstat -rn', 'ip route'], ['Xem ARP', 'arp -a', 'arp -a', 'ip neigh'], ['Truy vết', 'tracert', 'traceroute', 'traceroute'], ['Tra DNS', 'nslookup', 'dig, nslookup', 'dig, nslookup'], ['Xin lại DHCP', 'ipconfig /renew', 'sudo ipconfig set en0 DHCP', 'sudo dhclient'], ['Xem Wi-Fi', 'netsh wlan show interfaces', 'sudo wdutil info', 'iw dev wlan0 link'],
   ]),
   S('Vận hành', 'Ping mở rộng, bắt gói, debug có điều kiện', CMD, [
     ['ping 10.0.0.2 source loopback0', 'Chọn IP nguồn, kiểm tra cả đường về'], ['ping 10.0.0.2 size 1500 df-bit', 'Kiểm tra MTU'], ['traceroute 8.8.8.8 source g0/0', 'Truy vết từ cổng chọn trước'], ['show logging', 'Xem log'],
