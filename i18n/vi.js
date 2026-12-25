@@ -1,5 +1,7 @@
 // i18n/vi.js — chuỗi giao diện tiếng Việt (mặc định).
 export default {
+  focusTip: 'Xem to / trở lại (Esc)',
+  miniTip: 'Thu gọn / mở rộng ngăn xếp tầng',
   appTitle: 'NetJourney',
   appSub: 'Học mạng bằng mô phỏng, lab và sự cố thật',
   scenario: 'Kịch bản',

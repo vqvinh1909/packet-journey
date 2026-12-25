@@ -15,6 +15,8 @@ import { openPcapView } from './pcapview.js';
 import { openCases } from './cases.js';
 import { openBasics } from './basics.js';
 import { openLook } from './look.js';
+import { openHelp, startTour } from './help.js';
+import { applyLang, useScenario } from './lang-dom.js';
 import { openProgress } from './progress.js';
 import { openBuilder } from './builder.js';
 import { buildCustom } from '../scenarios/builder.js';
@@ -69,7 +71,14 @@ function boot() {
   buildTabs();
 
   loadScenario(state.scenarioId);
-  onLangChange(() => { refreshChromeText(); controls = renderControls($('controls'), controlCbs(), t); buildTabs(); loadScenario(state.scenarioId); });
+  onLangChange((lang) => {
+    applyLang(lang); // trước khi vẽ lại: trả các chữ đang có về đúng ngôn ngữ
+    refreshChromeText();
+    controls = renderControls($('controls'), controlCbs(), t); controls.setEvents(state.sim.events);
+    buildTabs(); setPicked($('scenario-title').textContent);
+    renderStep(state.step, false);
+  });
+  applyLang(getLang());
   bindKeys();
   if (load('home', true)) $('btn-home').click();
 
@@ -120,7 +129,7 @@ function buildChrome() {
   $('btn-guess').onclick = toggleGuess;
   $('btn-osi').onclick = openOsi3d;
   $('btn-look').onclick = openLook;
-  const home = () => openHome({ ...roadmapOpts, openLesson: (key) => openLesson(key, roadmapOpts), openGroup: (group) => showLibrary({ group }), scenarioId: state.scenarioId, press: (id) => $(id).click() });
+  const home = () => openHome({ ...roadmapOpts, openLesson: (key) => openLesson(key, roadmapOpts), openGroup: (group) => showLibrary({ group }), startTour, scenarioId: state.scenarioId, press: (id) => $(id).click() });
   $('btn-home').onclick = home;
   document.querySelector('.brand').onclick = home;
   $('btn-glossary').onclick = () => showGlossary();
@@ -138,7 +147,20 @@ function buildChrome() {
   // điện thoại: nút ☰ mở/đóng danh sách, bấm một mục thì đóng lại
   const menu = (open) => { $('btn-menu').parentElement.classList.toggle('open', open); $('btn-menu').setAttribute('aria-expanded', open); };
   $('btn-menu').onclick = () => menu($('btn-menu').getAttribute('aria-expanded') !== 'true');
-  $('app-nav').addEventListener('click', (e) => { if (e.target.closest('button')) menu(false); });
+  const closed = new Set(load('nav-closed', ['tool', 'me'])); // hai nhóm ít dùng hằng ngày gập sẵn
+  const paintGroups = () => document.querySelectorAll('.nav-g').forEach((g) => { const c = closed.has(g.dataset.g); g.classList.toggle('closed', c); g.firstElementChild.setAttribute('aria-expanded', !c); });
+  $('app-nav').addEventListener('click', (e) => {
+    const b = e.target.closest('button'), g = b?.classList.contains('nav-h') && b.parentElement.dataset.g;
+    if (g) { if (!closed.delete(g)) closed.add(g); save('nav-closed', [...closed]); paintGroups(); } else if (b) menu(false);
+  });
+  paintGroups();
+  $('btn-help').onclick = () => openHelp({ press: (id) => $(id).click() });
+  // thu gọn ngăn xếp tầng còn một cột số tầng, nhường chỗ cho sơ đồ
+  const mini = (on) => { $('cols-top').classList.toggle('mini', on); $('btn-mini').setAttribute('aria-pressed', on); $('btn-mini').textContent = on ? '⇤' : '⇥'; };
+  mini(load('stack-mini', false));
+  $('btn-mini').onclick = () => { const on = !load('stack-mini', false); save('stack-mini', on); mini(on); };
+  $('btn-focus').onclick = () => setFocus(!document.documentElement.classList.contains('focus'));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFocus(false); });
   // thanh bên tô đậm mục đang mở: mỗi bảng tự khai nút của nó trong data-nav
   new MutationObserver(() => {
     const id = document.querySelector('body > .modal-backdrop')?.dataset.nav;
@@ -146,6 +168,14 @@ function buildChrome() {
   }).observe(document.body, { childList: true });
   refreshGuessBtn();
   refreshChromeText();
+}
+
+/** Xem to: ẩn thanh bên và tên bài, sơ đồ cao hơn; trình duyệt cho phép thì chiếm cả màn hình. */
+function setFocus(on) {
+  document.documentElement.classList.toggle('focus', on);
+  $('btn-focus').setAttribute('aria-pressed', on);
+  $('btn-focus').textContent = on ? '✕' : '⛶';
+  if (on) { document.documentElement.requestFullscreen?.().catch(() => {}); scrollTo(0, 0); } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
 function refreshGuessBtn() {
@@ -190,6 +220,7 @@ function refreshChromeText() {
   $('h-timeline').textContent = t('timeline');
   $('h-layer').textContent = t('layerStack');
   $('h-detail').textContent = t('packetDetail');
+  for (const [id, k] of [['btn-focus', 'focusTip'], ['btn-mini', 'miniTip']]) { $(id).title = t(k); $(id).setAttribute('aria-label', t(k)); }
   // nút thanh trên cùng (nội dung lab / kịch bản vẫn là tiếng Việt)
   const en = getLang() === 'en';
   const NAV = {
@@ -243,6 +274,7 @@ function loadScenario(id) {
   const sc = getScenario(id);
   state.sim = sc.build();
   for (const [i, d] of Object.entries(GUESS[id] || {})) if (state.sim.events[i] && !state.sim.events[i].decision) state.sim.events[i].decision = d;
+  useScenario(id, state.sim.events);
   state.step = 0;
   state.playing = false;
   state.playToken++;
@@ -393,7 +425,7 @@ function controlCbs() {
     onPrev: () => { stop(); renderStep(state.step - 1, false); },
     onNext: () => { stop(); renderStep(state.step + 1, false); },
     onLast: () => { stop(); renderStep(state.sim.events.length - 1, false); },
-    onPlayPause: () => (state.playing ? stop() : play()),
+    onPlayPause: togglePlay,
     onSeek: (i) => { stop(); renderStep(i, false); },
     onSpeed: (v) => { state.speed = v; save('speed', v); },
   };
@@ -416,6 +448,12 @@ function play() {
     if (token === state.playToken) { state.playing = false; controls.setStep(state.step, state.sim.events[state.step], false); }
   };
   run();
+}
+
+function togglePlay() {
+  if (!state.playing) return play();
+  stop();
+  controls.setStep(state.step, state.sim.events[state.step], false); // đổi ⏸ về ▶
 }
 
 function stop() {
@@ -468,7 +506,8 @@ function bindKeys() {
     if (document.querySelector('body > .modal-backdrop')) return; // đang mở bảng thì phím thuộc về bảng, đừng tua kịch bản phía sau
     if (e.key === 'ArrowRight') { e.preventDefault(); stop(); renderStep(state.step + 1, false); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); stop(); renderStep(state.step - 1, false); }
-    else if (e.key === ' ') { e.preventDefault(); state.playing ? stop() : play(); }
+    else if (e.key === 'Escape') setFocus(false);
+    else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
   });
 }
 

@@ -64,17 +64,17 @@ function fitView() {
   let b;
   try { b = svg.getBBox(); } catch { return; } // svg đang ẩn thì giữ viewBox gốc
   if (!b.width) return;
-  const w = Math.max(b.width + 48, 600), h = b.height + 60;
+  const w = Math.max(b.width + 24, 600), h = b.height + 60;
   svg.setAttribute('viewBox', `${Math.round(b.x + b.width / 2 - w / 2)} ${Math.round(b.y - 34)} ${Math.round(w)} ${Math.round(h)}`);
   svg.style.setProperty('--vw', Math.round(w));
 }
 
 /** Nhãn tên cổng ở hai đầu dây, vẽ sau thiết bị để nền của thiết bị không che mất. */
 function drawPorts(topology) {
-  const names = scenarioPorts(topology), lineW = (d) => Math.max(0, ...(d.lines || []).map((s) => s.length * 6.7));
+  const names = scenarioPorts(topology), lineW = (d) => Math.max(0, ...(d.lines || []).map((s) => s.length * 7.4));
   const devices = Object.fromEntries(topology.devices.map((d) => {
     const [icon] = nodeBoxes(d, false), w = Math.max(d.name.length * 8, lineW(d)) + 8;
-    return [d.id, { ...d, boxes: [icon, { l: d.x - w / 2, r: d.x + w / 2, t: d.y + 22, b: d.y + 40 + (d.lines || []).length * 13 }] }];
+    return [d.id, { ...d, boxes: [icon, { l: d.x - w / 2, r: d.x + w / 2, t: d.y + 22, b: d.y + 40 + (d.lines || []).length * 14 }] }];
   }));
   const links = topology.links.map((l) => ({ ...l, ap: names[l.id][0], bp: names[l.id][1] }));
   const pos = layoutPortLabels({ devices, links }, (d, port) => port);
@@ -98,7 +98,7 @@ function setLabel(e, text) {
   e.rect = null;
   e.labelBg.setAttribute('opacity', text ? 0.9 : 0);
   if (!text) return;
-  const a = coords.get(e.a), b = coords.get(e.b), w = text.length * 6 + 12;
+  const a = coords.get(e.a), b = coords.get(e.b), w = text.length * 6.6 + 12;
   const taken = [...busy, ...[...linkEls.values()].map((o) => o.rect).filter(Boolean)];
   const spots = [[0, -6], [0, 18], [0, -22], [0, 34], [w / 2 + 10, 0], [-w / 2 - 10, 0], [0, -38], [w / 2 + 4, 14], [-w / 2 - 4, 14], [w / 2 + 4, -14], [-w / 2 - 4, -14], [0, 50]]
     .flatMap(([dx, dy]) => [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map((k) => ({ x: (a.x + b.x) / 2 + (b.x - a.x) * k * 0.06 + dx, y: (a.y + b.y) / 2 + (b.y - a.y) * k * 0.06 + dy })));
@@ -195,7 +195,7 @@ function drawNode(d) {
   g.appendChild(badge);
   // chú thích dưới tên
   (d.lines || []).forEach((line, i) => {
-    g.appendChild(el('text', { class: 'dev-line', x: d.x, y: d.y + 50 + i * 13.5, 'text-anchor': 'middle' }, [txt(line)]));
+    g.appendChild(el('text', { class: 'dev-line', x: d.x, y: d.y + 51 + i * 14.5, 'text-anchor': 'middle' }, [txt(line)]));
   });
   svg.appendChild(g);
   nodeEls.set(d.id, { group: g, badge });

@@ -32,6 +32,12 @@ export function renderControls(container, cbs, t) {
   list.id = 'c-list';
   container.appendChild(list);
 
+  // Bản nhỏ trên đầu sơ đồ: khi dòng thời gian nằm dưới sơ đồ thì vẫn bấm được mà không phải cuộn.
+  const mini = document.getElementById('tp-ctl');
+  mini.innerHTML = `<button title="${t('prev')}" aria-label="${t('prev')}">◀</button><button class="play" title="${t('playPause')}" aria-label="${t('playPause')}">▶</button><button title="${t('next')}" aria-label="${t('next')}">▶▌</button><small></small><b></b>`;
+  const [mPrev, mPlay, mNext] = mini.querySelectorAll('button');
+  mPrev.onclick = cbs.onPrev; mPlay.onclick = cbs.onPlayPause; mNext.onclick = cbs.onNext;
+
   const $ = (id) => container.querySelector(id);
   $('#c-first').onclick = cbs.onFirst;
   $('#c-prev').onclick = cbs.onPrev;
@@ -60,7 +66,9 @@ export function renderControls(container, cbs, t) {
     setStep(i, step, playing) {
       $('#c-cur').textContent = i + 1;
       $('#c-scrub').value = String(i);
-      $('#c-play').textContent = playing ? '⏸' : '▶';
+      $('#c-play').textContent = mPlay.textContent = playing ? '⏸' : '▶';
+      mini.querySelector('small').textContent = `${i + 1}/${$('#c-total').textContent}`;
+      mini.querySelector('b').textContent = mini.querySelector('b').title = step.titleVi;
       title.innerHTML = `<span class="seq">#${i + 1}</span>${esc(step.titleVi)}`;
       list.querySelectorAll('.step-item').forEach((item) => {
         item.classList.toggle('current', Number(item.dataset.i) === i);

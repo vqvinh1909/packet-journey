@@ -78,7 +78,9 @@ node tools/ui-smoke.cjs   # tự bật server tĩnh, in PASS/FAIL từng mục
 
 - **Topology** (trên): thiết bị + dây; gói chạy animation; bảng ARP/MAC/routing đổi theo bước.
 - **Timeline** (giữa): ⏮ ◀ ▶/⏸ ▶▌ ⏭, tốc độ, thanh trượt, danh sách bước. Phím tắt: `←` `→` `Space`.
-- **Ngăn xếp tầng** (cạnh dòng thời gian): tầng đang xử lý sáng lên, kèm nhãn Đóng gói/Bóc tách/Chuyển tiếp.
+- **Ngăn xếp tầng** (cạnh dòng thời gian): tầng đang xử lý sáng lên, kèm nhãn Đóng gói/Bóc tách/Chuyển tiếp. Nút ⇥ thu khung còn một dải hẹp để nhường chỗ cho sơ đồ.
+- **⛶ Xem to**: sơ đồ, dòng thời gian và chi tiết gói chiếm cả màn hình, Esc để trở lại.
+- **Nút trên đầu sơ đồ** (màn dưới 1500 px): lùi, chạy, tiến và tên bước ngay cạnh sơ đồ, không phải cuộn xuống dòng thời gian.
 - **Chi tiết gói** (phải), 3 tab:
   - **Cây trường** kiểu Wireshark (trường vừa đổi được tô màu cam).
   - **Hex/Binary**: rê chuột vào trường → sáng đúng byte; rê vào byte → biết nó thuộc trường nào.
@@ -95,7 +97,9 @@ node tools/ui-smoke.cjs   # tự bật server tĩnh, in PASS/FAIL từng mục
 - **🌱 Nền tảng** (`lab/basics.js`, `lab/design.js`, `ui/basics.js`): 6 bài cho người mới (Mbps và MB/s, các loại địa chỉ, bảng MAC, ARP, định tuyến, đọc sơ đồ) và 4 đề thiết kế chia VLAN, IP. Đề thiết kế chấm theo luật nên nhiều cách chia đều đúng.
 - **🤔 Đoán bước** (bật/tắt): dừng trước quyết định quan trọng, bạn chọn đáp án rồi app mới lộ giải thích.
 - **🔧 Thử thách sửa lỗi**: s22/s23 cố tình cấu hình sai, bạn đoán triệu chứng/nguyên nhân rồi xem gói chứng minh.
-- **Thanh bên** chia 4 nhóm (Mô phỏng gói tin, Kiến thức, Thực hành, Kiểm tra và tiến độ), tô đậm mục đang mở; trên điện thoại thu vào nút ☰. Bảng mới phải khai `back.dataset.nav = 'btn-…'` (`tests/chrome.test.js` kiểm).
+- **❓ Hướng dẫn** (`ui/help.js`): nên bắt đầu thế nào, mỗi mục dùng để làm gì, và chỉ dẫn 8 bước ngay trên màn hình. Thêm nút thanh bên thì thêm một dòng vào `ITEMS` (`tests/chrome.test.js` kiểm).
+- **Tiếng Anh** (nút EN): `i18n/en.js` cho màn kịch bản, `i18n/en-ui.js` cho Trang chủ, tiêu đề và nút của các bảng; `ui/lang-dom.js` thay chữ ngay trên trang theo bảng tra đó, nên các bảng vẫn viết bằng tiếng Việt. Kịch bản nằm ở `i18n/en-scenarios.js` (chỉ tải khi bấm EN): đã có đủ cả 81 bài; thêm bài mới thì điền `STEPS.sNN` theo đúng thứ tự bước và chữ trên sơ đồ, bảng vào `LABELS`, `tests/lang-dom.test.js` so số bước và các con số với bản Việt. Bài đọc, quiz, đề lab và phần giải thích từng trường của gói giữ tiếng Việt.
+- **Thanh bên** chia 5 nhóm (Mô phỏng gói tin, Kiến thức, Thực hành, Công cụ, Tiến độ của tôi), bấm tên nhóm để thu gọn (hai nhóm cuối gọn sẵn), tô đậm mục đang mở; trên điện thoại thu vào nút ☰. Bảng mới phải khai `back.dataset.nav = 'btn-…'` (`tests/chrome.test.js` kiểm).
 - **🧊 Mô hình OSI**: dạng phiến kính 3D (`ui/osi3d.js`). *Hai mô hình*: OSI 7 tầng cạnh TCP/IP 4 tầng. *Hành trình gói tin*: 54 bước đi và về (bản UDP 49 bước) giữa PC, switch, router, máy chủ, có hỏi ARP, bắt tay TCP, bảng MAC, nhãn VLAN trên trunk, NAT, và 16 lỗi để xem gói kẹt ở đâu; bấm vào từng phần của gói để soi các trường của header (`i18n/layers-header.js`). *Đoán lỗi* (`ui/osi-guess.js`): app giấu lỗi, chọn phép kiểm tra rồi chỉ ra máy và tầng hỏng, có tính điểm, hai mức dễ và khó, bấm nút hoặc tự gõ lệnh. Có nút toàn màn hình; trên điện thoại thì vuốt ngang xem từng máy. Bấm một tầng để đọc các thẻ Tổng quan, Cơ chế, Tra cứu, Lệnh, Thực tế, Kiểm tra. Nội dung ở `i18n/layers.js`, `i18n/layers-deep.js`, `i18n/layers-lab.js`.
 - **📘 Từ điển**: 76 thuật ngữ chia theo chủ đề, mỗi mục có nút mở kịch bản liên quan + bảng tra nhanh cổng phổ biến & OSI↔TCP/IP.
 - **💾 Tiến độ**: đánh dấu kịch bản đã xem + điểm quiz, và nút xuất/nhập tiến độ (.json).

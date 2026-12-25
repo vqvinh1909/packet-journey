@@ -1,6 +1,8 @@
 // i18n/en.js — English UI strings. (Scenario explanations are Vietnamese in M1;
 // full bilingual content comes in M4 per the spec.)
 export default {
+  focusTip: 'Large view / back (Esc)',
+  miniTip: 'Collapse / expand the layer stack',
   appTitle: 'NetJourney',
   appSub: 'Learn networking with simulations, labs and real faults',
   scenario: 'Scenario',

@@ -32,7 +32,7 @@ export function nextScenario(done, after = '') {
   return n ? SCENARIOS.find((s) => s.meta.id.startsWith(n + '-')) : null;
 }
 
-/** o: openScenario(id), openLab(id), openQuiz(id), openLesson(key), openGroup(i), press(idNút), scenarioId */
+/** o: startTour(), openScenario(id), openLab(id), openQuiz(id), openLesson(key), openGroup(i), press(idNút), scenarioId */
 export function openHome(o) {
   document.querySelector('.modal-backdrop')?.remove();
   const back = document.createElement('div');
@@ -64,6 +64,7 @@ export function openHome(o) {
   const weak = weakReport().scores.filter((s) => s.score != null && s.score < 70).sort((a, b) => a.score - b.score).slice(0, 3);
 
   back.innerHTML = `<div class="modal"><div class="modal-h"><span>🏠 Trang chủ</span><button class="modal-x" aria-label="Đóng">✕</button></div><div class="modal-b"><div class="hm">` +
+    (nSc || load('tour', false) ? '' : '<section class="hm-new"><p><b>Lần đầu dùng app?</b> Xem chỉ dẫn từng nút, mất khoảng một phút.</p><button class="btn-accent" data-tour="1">▶ Xem chỉ dẫn</button><button data-tour="">Bỏ qua</button></section>') +
     `<section class="hm-hero"><div class="hm-ring" style="--p:${P.pct}">${P.pct}%</div><div>` +
     (P.next ? `<h2>${P.done ? 'Học tiếp' : 'Bắt đầu'}: ${esc(P.next.topic.title)}</h2><p>${esc(P.next.stage.name)} · đã xong ${P.done}/${P.total} việc trong lộ trình CCNA</p></div><button data-next>▶ ${P.done ? 'Học tiếp' : 'Bắt đầu học'}</button>`
       : `<h2>Đã xong lộ trình CCNA</h2><p>Làm đề đầy đủ để kiểm tra lại.</p></div><button data-press="btn-exam">🎓 Thi thử</button>`) + `</section>` +
@@ -84,7 +85,9 @@ export function openHome(o) {
     const b = e.target.closest('.hm button');
     if (!b) return;
     const d = b.dataset;
+    if (d.tour === '') { save('tour', true); return b.parentElement.remove(); }
     close();
+    if (d.tour) return o.startTour();
     if ('next' in d) o.openLesson(topicKey(P.next.topic));
     else if (d.press) o.press(d.press);
     else if (d.group) o.openGroup(+d.group);

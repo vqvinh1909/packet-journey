@@ -22,34 +22,46 @@
     <nav id="app-nav">
       <button id="btn-home" title="Trang chủ: học tiếp, tiến độ, việc cần ôn">🏠 Trang chủ</button>
       <button id="btn-search" title="Tìm kịch bản, lab, lệnh, thuật ngữ, chủ đề (Ctrl+K)">🔎 Tìm (Ctrl+K)</button>
-      <p class="nav-h" data-en="Packet simulation">Mô phỏng gói tin</p>
-      <button id="btn-library" title="Kho kịch bản: chọn theo nhóm, độ khó, tình trạng học"></button>
-      <button id="btn-guess" title="Đoán bước tiếp theo">🤔 Đoán bước</button>
-      <button id="btn-quiz" title="Quiz cuối bài">🎯 Quiz</button>
-      <button id="btn-builder" title="Tự tạo kịch bản">🛠️ Tự tạo</button>
-      <button id="btn-pcap">Xuất .pcap</button>
-      <button id="btn-openpcap" title="Mở file .pcap, .pcapng của bạn: xem từng gói, lọc, tự chỉ ra điểm đáng chú ý">📂 Mở .pcap</button>
-      <p class="nav-h" data-en="Learn">Kiến thức</p>
-      <button id="btn-roadmap" title="Học theo đề cương CCNA 200-301 v2.0: việc đã xong và việc nên làm tiếp">🧭 Lộ trình</button>
-      <button id="btn-basics" title="Bài cho người mới: Mbps và MB/s, các loại địa chỉ, đọc bảng MAC, ARP, route, sơ đồ; bài thiết kế VLAN và IP có chấm">🌱 Nền tảng</button>
-      <button id="btn-osi" title="Mô hình OSI 7 tầng và TCP/IP 4 tầng dạng 3D, bấm từng tầng để đọc chi tiết">🧊 Mô hình OSI</button>
-      <button id="btn-glossary" title="Từ điển & tra nhanh">📘 Từ điển</button>
-      <button id="btn-cards" title="Thẻ nhớ: thuật ngữ, số cổng, lệnh Cisco, viết tắt, ôn cách quãng">🃏 Thẻ nhớ</button>
-      <button id="btn-cheat" title="Cheat sheet tự sinh: các lệnh bạn đã gõ thành công, gom theo chủ đề, in được">📋 Cheat sheet</button>
-      <p class="nav-h" data-en="Practice">Thực hành</p>
-      <button id="btn-lab" title="Lab thực hành dòng lệnh Cisco IOS theo giáo trình (152 lab, ticket sự cố, lab chuyên đề, lab firewall ASA/ZBF/FortiGate/Palo Alto/Sophos/Check Point/pfSense, bảo mật L2, lab tổng hợp, thi thử + chế độ tự dựng mạng)">🧪 Lab CLI</button>
-      <button id="btn-canvas" title="Vẽ mạng kéo-thả">✏️ Vẽ mạng</button>
-      <button id="btn-subnet" title="Luyện subnet vô hạn: network/broadcast, mask↔prefix↔wildcard, VLSM, summary… có giải từng bước và thống kê">🧮 Luyện subnet</button>
-      <button id="btn-cases" title="Nhận ticket, tự chọn lệnh lấy bằng chứng, kết luận nguyên nhân, có mẫu báo cáo">🕵️ Điều tra sự cố</button>
-      <button id="btn-trouble" title="Quiz xử lý sự cố: triệu chứng + kết quả show/ping/log, chọn nguyên nhân hoặc cách sửa (L1, VLAN, STP, IP, DHCP, OSPF, ACL, NAT)">🔧 Quiz sự cố</button>
-      <p class="nav-h" data-en="Test and progress">Kiểm tra và tiến độ</p>
-      <button id="btn-exam" title="Thi thử CCNA 200-301: đề tự soạn ~100 câu + lab mô phỏng, 120 phút, chấm thang 1000, điểm theo 5 mảng của v2.0">🎓 Thi thử CCNA</button>
-      <button id="btn-wrong" title="Sổ câu sai: làm lại các câu quiz đã trả lời sai">📕 Sổ câu sai</button>
-      <button id="btn-weak" title="Điểm yếu của tôi: điểm theo chủ đề, lệnh hay gõ sai, lab nên làm tiếp">📊 Điểm yếu</button>
-      <button id="btn-progress" title="Tiến độ học">💾 Tiến độ</button>
+      <section class="nav-g" data-g="sim">
+        <button class="nav-h" data-en="Packet simulation">Mô phỏng gói tin</button>
+        <button id="btn-library" title="Kho kịch bản: chọn theo nhóm, độ khó, tình trạng học"></button>
+        <button id="btn-guess" title="Đoán bước tiếp theo">🤔 Đoán bước</button>
+        <button id="btn-quiz" title="Quiz cuối bài">🎯 Quiz</button>
+      </section>
+      <section class="nav-g" data-g="learn">
+        <button class="nav-h" data-en="Learn">Kiến thức</button>
+        <button id="btn-roadmap" title="Học theo đề cương CCNA 200-301 v2.0: việc đã xong và việc nên làm tiếp">🧭 Lộ trình</button>
+        <button id="btn-basics" title="Bài cho người mới: Mbps và MB/s, các loại địa chỉ, đọc bảng MAC, ARP, route, sơ đồ; bài thiết kế VLAN và IP có chấm">🌱 Nền tảng</button>
+        <button id="btn-osi" title="Mô hình OSI 7 tầng và TCP/IP 4 tầng dạng 3D, bấm từng tầng để đọc chi tiết">🧊 Mô hình OSI</button>
+        <button id="btn-glossary" title="Từ điển & tra nhanh">📘 Từ điển</button>
+        <button id="btn-cards" title="Thẻ nhớ: thuật ngữ, số cổng, lệnh Cisco, viết tắt, ôn cách quãng">🃏 Thẻ nhớ</button>
+      </section>
+      <section class="nav-g" data-g="do">
+        <button class="nav-h" data-en="Practice">Thực hành</button>
+        <button id="btn-lab" title="Lab thực hành dòng lệnh Cisco IOS theo giáo trình (152 lab, ticket sự cố, lab chuyên đề, lab firewall ASA/ZBF/FortiGate/Palo Alto/Sophos/Check Point/pfSense, bảo mật L2, lab tổng hợp, thi thử + chế độ tự dựng mạng)">🧪 Lab CLI</button>
+        <button id="btn-cases" title="Nhận ticket, tự chọn lệnh lấy bằng chứng, kết luận nguyên nhân, có mẫu báo cáo">🕵️ Điều tra sự cố</button>
+        <button id="btn-trouble" title="Quiz xử lý sự cố: triệu chứng + kết quả show/ping/log, chọn nguyên nhân hoặc cách sửa (L1, VLAN, STP, IP, DHCP, OSPF, ACL, NAT)">🔧 Quiz sự cố</button>
+        <button id="btn-subnet" title="Luyện subnet vô hạn: network/broadcast, mask↔prefix↔wildcard, VLSM, summary… có giải từng bước và thống kê">🧮 Luyện subnet</button>
+        <button id="btn-exam" title="Thi thử CCNA 200-301: đề tự soạn ~100 câu + lab mô phỏng, 120 phút, chấm thang 1000, điểm theo 5 mảng của v2.0">🎓 Thi thử CCNA</button>
+      </section>
+      <section class="nav-g" data-g="tool">
+        <button class="nav-h" data-en="Tools">Công cụ</button>
+        <button id="btn-canvas" title="Vẽ mạng kéo-thả">✏️ Vẽ mạng</button>
+        <button id="btn-builder" title="Tự tạo kịch bản">🛠️ Tự tạo</button>
+        <button id="btn-openpcap" title="Mở file .pcap, .pcapng của bạn: xem từng gói, lọc, tự chỉ ra điểm đáng chú ý">📂 Mở .pcap</button>
+        <button id="btn-pcap">Xuất .pcap</button>
+        <button id="btn-cheat" title="Cheat sheet tự sinh: các lệnh bạn đã gõ thành công, gom theo chủ đề, in được">📋 Cheat sheet</button>
+      </section>
+      <section class="nav-g" data-g="me">
+        <button class="nav-h" data-en="My progress">Tiến độ của tôi</button>
+        <button id="btn-wrong" title="Sổ câu sai: làm lại các câu quiz đã trả lời sai">📕 Sổ câu sai</button>
+        <button id="btn-weak" title="Điểm yếu của tôi: điểm theo chủ đề, lệnh hay gõ sai, lab nên làm tiếp">📊 Điểm yếu</button>
+        <button id="btn-progress" title="Tiến độ học">💾 Tiến độ</button>
+      </section>
       <div class="nav-foot">
-      <button id="btn-lang">EN</button>
-      <button id="btn-theme" title="theme">🌙</button>
+        <button id="btn-help" title="Hướng dẫn: nên bắt đầu thế nào, mỗi mục dùng để làm gì">❓</button>
+        <button id="btn-lang">EN</button>
+        <button id="btn-theme" title="theme">🌙</button>
         <button id="btn-look" title="Giao diện: màu nhấn, cỡ chữ, nền sơ đồ">🎨</button>
       </div>
     </nav>
@@ -57,9 +69,9 @@
 
   <main class="layout">
     <div class="page-h"><h2 id="scenario-title"></h2><p class="scenario-desc" id="scenario-desc"></p></div>
-    <div class="cols-top">
+    <div class="cols-top" id="cols-top">
       <section class="panel col-mid">
-        <div class="panel-h" id="h-topology">Topology</div>
+        <div class="panel-h"><span id="h-topology">Topology</span><span id="tp-ctl"></span><button class="ph-btn" id="btn-focus" aria-pressed="false">⛶</button></div>
         <div class="topo-wrap"><svg id="topology-svg" viewBox="0 0 1000 300" role="img" aria-label="topology"></svg></div>
         <div class="panel-b">
           <div class="dev-tables" id="dev-tables"></div>
@@ -72,7 +84,7 @@
       </section>
 
       <section class="panel col-left">
-        <div class="panel-h" id="h-layer">Ngăn xếp tầng</div>
+        <div class="panel-h"><span id="h-layer">Ngăn xếp tầng</span><button class="ph-btn" id="btn-mini" aria-pressed="false">⇥</button></div>
         <div class="panel-b" id="layer-stack"></div>
       </section>
     </div>

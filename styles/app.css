@@ -43,8 +43,11 @@ html, body {
 #btn-library i { flex: none; width: 20px; font-style: normal; text-align: center; }
 #btn-library span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* tên kịch bản dài không được kéo giãn trang */
 #btn-library::after { content: '▾'; margin-left: auto; color: var(--muted); }
-.nav-h { margin: 0; padding: 9px 10px 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
 .app-header nav button, .nav-foot button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 4px 10px; border-color: transparent; background: none; font-size: 13.5px; text-align: left; white-space: nowrap; }
+.app-header nav .nav-h { padding: 8px 10px 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+.nav-h::after { content: '▾'; margin-left: auto; font-size: 12px; transition: transform 0.15s; }
+.nav-g.closed .nav-h::after { transform: rotate(-90deg); }
+.nav-g.closed > button:not(.nav-h, #btn-library, [aria-current=true]) { display: none; } /* mục đang mở vẫn hiện dù nhóm gập */
 .app-header nav button i { flex: none; width: 20px; font-style: normal; text-align: center; }
 .app-header nav button:hover { background: var(--panel-2); }
 .app-header nav button[aria-current=true] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
@@ -75,6 +78,7 @@ html, body {
   #btn-menu { flex: none; width: 44px; height: 40px; padding: 0; font-size: 19px; }
   .app-header nav { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 58px); overflow-y: auto; grid-template-columns: 1fr 1fr; gap: 4px; padding: 10px 12px 14px; background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: 0 18px 30px rgba(15, 23, 42, 0.22); }
   .app-header.open nav { display: grid; }
+  .nav-g { display: contents; }
   .nav-h, #btn-search, .nav-foot { grid-column: 1 / -1; }
   .app-header nav button { min-height: 40px; }
 }
@@ -110,6 +114,8 @@ html, body {
   gap: 8px;
 }
 .panel-b { padding: 12px; }
+.ph-btn { margin: -3px -4px -3px auto; padding: 0; width: 26px; height: 24px; border-color: transparent; background: none; color: var(--muted); font-size: 15px; line-height: 1; }
+.ph-btn:hover { color: var(--accent); }
 
 /* ---------- Topology ---------- */
 #topology-svg { flex: 1 0 auto; width: 100%; height: auto; display: block; }
@@ -126,9 +132,9 @@ html, body {
 .glyph-fill { fill: var(--g); stroke: none; }
 .glyph-line { stroke: var(--g); stroke-width: 2.4; fill: none; stroke-linecap: round; }
 .glyph-arrow { fill: var(--g); stroke: none; }
-.dev-name { fill: var(--text); font-size: 14px; font-weight: 700; }
+.dev-name { fill: var(--text); font-size: 15px; font-weight: 700; }
 .dev-node:not(.active) :is(.dev-name, .dev-line) { paint-order: stroke; stroke: var(--panel); stroke-width: 4px; } /* viền cùng màu nền để dây chạy dưới chữ vẫn đọc được */
-.dev-line { fill: var(--muted); font-size: 11.3px; font-weight: 400; font-family: var(--mono); }
+.dev-line { fill: var(--muted); font-size: 12.4px; font-weight: 400; font-family: var(--mono); }
 .link-label-bg { fill: var(--panel); stroke: none; }
 .link-line { stroke: var(--accent-line); stroke-width: 3; transition: stroke 0.25s; }
 .link-line.forwarding { stroke: var(--ok); stroke-width: 4; }
@@ -136,7 +142,7 @@ html, body {
 .link-line.blocking { stroke: #c0392b; stroke-width: 3; stroke-dasharray: 7 5; }
 .link-line.root-path { stroke: var(--accent); stroke-width: 5; }
 .link-line.trunk { stroke: var(--l25); stroke-width: 5; }
-.link-label { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
+.link-label { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
 .dev-badge { fill: var(--accent-dark); font-size: 12px; font-weight: 700; }
 /* gói tin là phong bì ghi tên giao thức; dây nó đi qua có nét chạy cùng chiều. --pkt do ui/topology.js đặt theo tầng */
 .pkt { filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--pkt) 55%, transparent)); pointer-events: none; }
@@ -186,13 +192,33 @@ html, body {
 .step-item .k { font-size: 10px; text-transform: uppercase; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
 
 /* ---------- Hàng trên: sơ đồ | thời gian | ngăn xếp tầng. Hàng dưới: chi tiết gói ---------- */
-.cols-top { display: grid; grid-template-columns: minmax(0, 1fr) clamp(285px, 21vw, 330px) clamp(150px, 12vw, 200px); gap: 14px; }
+.cols-top { display: grid; grid-template-columns: minmax(0, 1fr) clamp(275px, 20vw, 330px) var(--stack, clamp(140px, 11vw, 200px)); gap: 14px; }
+.ly-n { display: none; }
+.explain p { white-space: pre-line; } /* có bài kèm đoạn lệnh nhiều dòng */
+#tp-ctl { display: none; flex: 1; align-items: center; gap: 6px; min-width: 0; margin: -4px 10px -4px 16px; letter-spacing: 0; text-transform: none; }
+#tp-ctl button { flex: none; width: 34px; height: 28px; padding: 0; font-size: 12px; } #tp-ctl .play { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+#tp-ctl small { margin-left: 4px; font-family: var(--mono); } #tp-ctl b { overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.cols-top.mini { --stack: 52px; }
+/* thu gọn: mỗi tầng còn một ô số, tầng đang xử lý vẫn sáng */
+.mini .col-left .panel-h { padding-inline: 0; justify-content: center; }
+.mini #h-layer, .mini .ly-osi, .mini .ly-name { display: none; }
+.mini .col-left .ph-btn { margin: -3px 0; }
+.mini #layer-stack { padding: 10px 8px; }
+.mini .layer { padding: 6px 0; text-align: center; }
+.mini .ly-n { display: block; color: var(--c); }
+.mini .layer.empty .ly-n { color: var(--muted); font-weight: 400; }
+/* xem to */
+.focus .app-header, .focus .page-h { display: none; }
+.focus body { padding-left: 0; }
+.focus .layout { max-width: none; padding-top: 10px; }
+.focus .topo-wrap { min-height: 58vh; }
 .col-mid { display: flex; flex-direction: column; }
 .col-mid .panel-b { border-top: 1px solid var(--border); }
 .col-mid .panel-b:not(:has(.dev-table)) { display: none; }
 .col-right { display: flex; flex-direction: column; }
 .col-right > .panel-b { flex: 1; display: flex; flex-direction: column; }
 .col-mid { min-width: 0; }
+.col-left .panel-h { font-size: 12px; letter-spacing: 0; }
 
 /* Layer stack */
 .layer { border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 8px; margin-bottom: 8px; padding: 7px 10px; background: var(--panel-2); transition: background 0.2s, border-color 0.2s; }
@@ -600,13 +626,18 @@ html, body {
 }
 
 /* Responsive */
-@media (max-width: 1240px) {
-  /* Màn vừa: sơ đồ trọn hàng, thời gian và ngăn xếp tầng đứng cạnh nhau bên dưới */
-  .cols-top { grid-template-columns: minmax(0, 1fr) 200px; }
+@media (max-width: 1500px) {
+  /* Màn laptop: sơ đồ trọn hàng cho chữ đủ lớn, thời gian và ngăn xếp tầng đứng cạnh nhau bên dưới */
+  .cols-top { grid-template-columns: minmax(0, 1fr) var(--stack, 200px); }
   .col-mid { grid-column: 1 / -1; }
+  html:not(.focus) #topology-svg { max-height: 44vh; }
+  #tp-ctl { display: flex; }
 }
 @media (max-width: 680px) {
   .cols-top { grid-template-columns: minmax(0, 1fr); }
+  .mini #layer-stack { display: flex; gap: 6px; } .mini .layer { flex: 1; margin: 0; }
+  .focus .topo-wrap { min-height: 40vh; }
+  #h-topology { display: none; } #tp-ctl { margin-left: 0; } #tp-ctl button { width: 42px; height: 38px; }
   #topology-svg { min-width: calc(var(--vw, 600) * 0.8px); } /* giữ chữ đọc được, sơ đồ dài thì vuốt ngang */
   .page-h h2 { display: none; } /* tên kịch bản đã có ở thanh trên */
   .ftree .frow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -1693,3 +1724,22 @@ body > .modal-backdrop.o3-full { left: 0; }
   .bs-nav { position: static; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; } .bs-nav h3 { display: none; } .bs-nav button { flex: none; border-color: var(--border); white-space: nowrap; }
   .bs-map { width: 760px; max-width: none; } .bs-read { overflow-x: auto; } .bs-form { min-width: 640px; }
 }
+
+/* ---------- Hướng dẫn (ui/help.js) ---------- */
+.focus body > .modal-backdrop { left: 0; }
+.hp { max-width: 1000px; margin: 0 auto; }
+.hp h3 { margin: 18px 0 8px; } .hp .hm-card h3 { margin-top: 0; }
+.hp ol { margin: 0 0 14px; padding-left: 22px; } .hp li { margin: 6px 0; }
+.hp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+.hp-list button { display: grid; gap: 3px; align-content: start; padding: 11px 13px; text-align: left; background: var(--panel); }
+.hp-list span { color: var(--muted); font-size: 13.5px; }
+.tour { position: fixed; inset: 0; z-index: 300; }
+.tour-hole { position: fixed; border-radius: 10px; outline: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(10, 18, 32, 0.6); transition: all 0.2s; }
+.tour-card { position: fixed; width: min(320px, calc(100vw - 20px)); padding: 14px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 16px 40px rgba(10, 18, 32, 0.35); }
+.tour-card small { float: right; color: var(--muted); }
+.tour-card p { margin: 6px 0 12px; }
+.tour-card div { display: flex; gap: 8px; justify-content: flex-end; }
+.tour-card [data-t=end] { margin-right: auto; border-color: transparent; background: none; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .tour-hole { transition: none; } }
+.hm-new { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); }
+.hm-new p { flex: 1 1 240px; margin: 0; }
