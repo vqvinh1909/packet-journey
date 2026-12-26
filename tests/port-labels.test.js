@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LABS } from '../lab/labs.js';
 import { SANDBOX_TEMPLATES, emptySandbox, addDevice, connect } from '../lab/sandbox.js';
-import { TEMPLATES, toSvg, shapeOf, isContainer, SHAPES, emptyDiagram, addShape, addEdge, edgeSvg } from '../lab/diagram.js';
+import { TEMPLATES, PORTLESS, toSvg, shapeOf, isContainer, SHAPES, emptyDiagram, addShape, addEdge, edgeSvg } from '../lab/diagram.js';
 import { isHost, nodeBoxes, rectsHit, labelRect, layoutPortLabels, portText } from '../ui/topo.js';
 
 const noStp = new Map();
@@ -49,9 +49,10 @@ test('mọi mẫu sơ đồ: dây vật lý có tên cổng, dây luồng ứng 
     const d = t.build();
     for (const e of d.edges) {
       const a = shapeOf(d, e.a), b = shapeOf(d, e.b);
+      if (e.dash === 'dot') continue; // quan hệ logic
       if (net(a) && net(b) && e.cable !== 'wifi') {
-        assert.ok(a.t === 'cloud' || e.la, `${t.id}: ${a.label} thiếu tên cổng`);
-        assert.ok(b.t === 'cloud' || e.lb, `${t.id}: ${b.label} thiếu tên cổng`);
+        assert.ok(PORTLESS.has(a.t) || e.la, `${t.id}: ${a.label} thiếu tên cổng`);
+        assert.ok(PORTLESS.has(b.t) || e.lb, `${t.id}: ${b.label} thiếu tên cổng`);
       } else if (!net(a) || !net(b)) {
         assert.ok(!e.la || net(a), `${t.id}: ${a.label} không phải thiết bị mạng mà có cổng ${e.la}`);
       }

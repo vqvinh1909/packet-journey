@@ -25,7 +25,12 @@ export function diagramFromSandbox(net) {
   return out;
 }
 
-const workspaceKind = (s) => ({ router: 'router', switch: 'sw2960', l3switch: 'sw3560', firewall: 'asa', pc: 'pc', laptop: 'pc', server: 'server', cloud: 'cloud', webServer: 'web', dnsServer: 'dns', database: 'db', logging: 'syslog', monitor: 'nms', wlc: 'wlc', ap: 'ap', loadBalancer: 'lb' }[s.t] || 'server');
+const workspaceKind = (s) => ({ router: 'router', switch: 'sw2960', l3switch: 'sw3560', firewall: 'asa', pc: 'pc', laptop: 'pc', server: 'server', cloud: 'cloud', webServer: 'web', dnsServer: 'dns', database: 'db', logging: 'syslog', monitor: 'nms', wlc: 'wlc', ap: 'ap', loadBalancer: 'lb',
+  // Hình không có đúng loại trong workspace: thay bằng loại gần nhất để dây vẫn cắm được.
+  phone: 'pc', mobile: 'pc', tablet: 'pc', printer: 'pc', vpnClient: 'pc', developer: 'pc', user: 'pc',
+  homeRouter: 'router', modem: 'router', sdwanEdge: 'router', vpnGateway: 'router', siteToSiteVpn: 'router', sbc: 'router', voiceGateway: 'router', internetGateway: 'router', natGateway: 'router', transitGateway: 'router',
+  hub: 'sw2960', bridge: 'sw2960', repeater: 'sw2960', mediaConverter: 'sw2960', patchPanel: 'sw2960', sanSwitch: 'sw2960', splitter: 'sw2960', olt: 'sw2960', consoleServer: 'sw2960', kvm: 'sw2960',
+  networkAcl: 'asa', idsIps: 'asa', mplsCloud: 'cloud', publicCloud: 'cloud', isp: 'cloud', cellTower: 'cloud' }[s.t] || 'server');
 const portAlias = (label) => String(label || '').trim().toLowerCase().replace(/^gigabitethernet/, 'g').replace(/^gi(?=\d)/, 'g').replace(/^fastethernet/, 'fa').replace(/^ethernet/, 'e');
 function workspacePortName(shape, label, net, id, used, serial = false, reserved = new Set()) {
   const dev = net.devices[id], requested = String(label || '').trim().toLowerCase();
@@ -38,7 +43,7 @@ function workspacePortName(shape, label, net, id, used, serial = false, reserved
     if (dev.type === 'switch') { dev.ports[alias] = N.newPort(); return alias; }
     if (S.kindOf(dev) === 'router') { dev.ifaces[alias] = structuredClone(Object.values(dev.ifaces)[0]); return alias; }
   }
-  const freePorts = S.freePorts(net, id).filter((p) => !used.has(p)), free = freePorts.find((p) => !reserved.has(p)) || freePorts[0];
+  const freePorts = S.freePorts(net, id).filter((p) => !used.has(p) && !(dev.type === 'router' && isSerial(p))), free = freePorts.find((p) => !reserved.has(p)) || freePorts[0];
   if (free) return free;
   const unused = (make) => { for (let i = 0; ; i++) if (!ports.includes(make(i)) && !reserved.has(make(i))) return make(i); };
   if (dev.type === 'switch') { const p = unused((i) => `fa0/${i + 1}`); dev.ports[p] = N.newPort(); return p; }
@@ -54,6 +59,15 @@ export function sandboxFromDiagram(diagram) {
     const id = S.addDevice(net, kind, s.x + s.w / 2, s.y + s.h / 2, { off: true, ports });
     net.devices[id].name = (s.label || net.devices[id].name).slice(0, 30); ids.set(s.id, id); used.set(s.id, new Set());
     if (d.edges.some((e) => (e.a === s.id && e.la === 'pc0') || (e.b === s.id && e.lb === 'pc0'))) net.devices[id].phone = true; // điện thoại IP có thêm cổng PC
+  }
+  // Máy chủ, đám mây, AP… trong workspace chỉ có một cổng: nhiều dây thì cắm qua một switch phụ đặt cạnh.
+  for (const [sid, id] of [...ids]) {
+    const dev = net.devices[id], n = d.edges.filter((e) => (e.a === sid && ids.has(e.b)) || (e.b === sid && ids.has(e.a))).length;
+    if (S.SANDBOX_KINDS[dev.kind].ports || n < 2 || (dev.phone && n === 2)) continue;
+    const spot = S.freeSpotNear(net, dev.x, dev.y + 60), sw = S.addDevice(net, 'sw2960', spot.x, spot.y, { off: true, ports: n < 8 ? 8 : 24 });
+    net.devices[sw].name = `SW-${dev.name}`.slice(0, 30);
+    S.connect(net, id, 'fa0', sw, 'fa0/1');
+    ids.set(sid, sw); used.get(sid).add('fa0/1');
   }
   // Cổng được ghi tên trên dây nào thì để dành cho dây đó; dây không ghi tên chỉ lấy cổng còn lại.
   const reserved = (shapeId) => new Set(d.edges.flatMap((e) => [e.a === shapeId ? portAlias(e.la) : '', e.b === shapeId ? portAlias(e.lb) : '']).filter(Boolean));

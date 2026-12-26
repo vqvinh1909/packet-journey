@@ -615,3 +615,22 @@ test('mẫu sơ đồ: dây thẳng không chạy xuyên qua một hình khác',
     }
   }
 });
+
+test('mọi mẫu sơ đồ: không có cảnh báo khai báo, mở được thành lab', async () => {
+  const { sandboxFromDiagram } = await import('../lab/diagram-bridge.js');
+  for (const t of D.TEMPLATES) {
+    const d = t.build();
+    assert.deepEqual(D.validateNetwork(d).map((w) => w.message), [], t.id);
+    assert.doesNotThrow(() => sandboxFromDiagram(d), t.id);
+  }
+});
+
+test('portUsage: dây Wi-Fi và dây logic không tốn cổng; PC cắm hai dây thì cảnh báo; serial không cắm vào switch', () => {
+  const d = D.emptyDiagram(), sw = D.addShape(d, 'switch', 0, 0), pc = D.addShape(d, 'pc', 200, 0), ap = D.addShape(d, 'ap', 400, 0), r = D.addShape(d, 'router', 0, 200);
+  D.addEdge(d, sw.id, pc.id); D.addEdge(d, pc.id, ap.id, { cable: 'wifi' }); D.addEdge(d, pc.id, ap.id, { dash: 'dot' });
+  assert.deepEqual(D.portUsage(d, pc), { used: 1, limit: 1 });
+  const codes = () => D.validateNetwork(d).map((w) => w.code);
+  assert.ok(!codes().includes('port-capacity') && !codes().includes('serial-end'));
+  D.addEdge(d, pc.id, r.id); D.addEdge(d, r.id, sw.id, { cable: 'serial' });
+  assert.ok(codes().includes('port-capacity') && codes().includes('serial-end'));
+});

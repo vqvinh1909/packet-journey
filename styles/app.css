@@ -1089,6 +1089,7 @@ html, body {
 .dg-page, .dg-page-add { border:1px solid var(--border); border-radius:5px 5px 0 0; padding:4px 10px; background:var(--panel-2,var(--panel)); color:var(--text); cursor:pointer; }
 .dg-page.active { background:var(--bg); border-bottom-color:var(--bg); font-weight:700; }
 .dg-top button, .dg-top select { padding: 4px 8px; border: 1px solid var(--border); background: var(--panel-2, var(--panel)); color: var(--text); border-radius: 6px; cursor: pointer; font-size: 13px; }
+.dg-top select { width: 128px; }
 .dg-top button:disabled { opacity: 0.4; cursor: default; }
 .dg-title { font-weight: 700; margin-right: 6px; }
 .dg-menubar { display: inline-flex; align-items: center; gap: 2px; }
@@ -1174,7 +1175,7 @@ html, body {
 .dg-guide { stroke: #e64a75; stroke-width: 1; stroke-dasharray: 5 3; pointer-events: none; }
 .dg-wire { stroke: #2f6fde; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .dg-wire.ok { stroke: #2e9e57; stroke-dasharray: none; }
-.dg-status { position: absolute; left: 8px; bottom: 6px; right: 8px; font-size: 11.5px; color: #66748a; pointer-events: none; text-shadow: 0 0 3px #fff; }
+.dg-status { position: absolute; left: 26px; bottom: 6px; right: 8px; font-size: 11.5px; color: #66748a; pointer-events: none; text-shadow: 0 0 3px #fff; }
 .dg-edit { position: absolute; z-index: 5; resize: none; text-align: center; font-family: Segoe UI, Arial, sans-serif; font-weight: 600; border: 1.5px solid #2f6fde; border-radius: 4px; padding: 4px; background: #fff; color: #1f2933; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
 .dg-fmt { border-left: 1px solid var(--border); background: var(--panel); overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
 .dg-ftabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; position: sticky; top: -10px; z-index: 2; padding: 4px 0 7px; background: var(--panel); }
@@ -1213,7 +1214,34 @@ html, body {
 .dg-menu button:hover { background: var(--accent-soft, rgba(47,111,222,0.12)); }
 .dg-menu button.danger { color: #d64545; }
 .dg-menu hr { border: 0; border-top: 1px solid var(--border); margin: 3px 0; }
-@media (max-width: 900px) { .dg-body { grid-template-columns: 150px 1fr; } .dg-fmt { display: none; } }
+#dg-check.warn { color: #a85c00; border-color: #e6b15e; background: #fff8e8; font-weight: 600; }
+.dg-menubar details > div hr { width: 100%; border: 0; border-top: 1px solid var(--border); margin: 3px 0; }
+.dg-menubar details > div .dg-chk { padding: 4px 8px; cursor: pointer; }
+.dg.hide-ports .dg-ptags, .dg.hide-subs .dg-subs { display: none; }
+.dg-narrow, .dg-narrow-s { display: none; }
+.dg-body { position: relative; }
+.dg-fullscreen.show-fmt .dg-fmt { display: flex; position: absolute; z-index: 12; top: 0; right: 0; bottom: 0; width: min(300px, 86vw); box-sizing: border-box; box-shadow: var(--shadow); }
+/* Màn hẹp: bảng thuộc tính (và thư viện hình trên điện thoại) thành ngăn kéo, mở bằng nút trên thanh. */
+@media (max-width: 900px) {
+  .dg-body { grid-template-columns: 150px 1fr; }
+  .dg-items { grid-template-columns: repeat(2, 1fr); }
+  .dg-packs > div { grid-template-columns: 1fr; }
+  .dg-fmt { display: none; }
+  .show-fmt .dg-fmt { display: flex; position: absolute; z-index: 12; top: 0; right: 0; bottom: 0; width: min(300px, 86vw); box-sizing: border-box; box-shadow: var(--shadow); }
+  .dg-narrow { display: inline-block; }
+}
+@media (max-width: 600px) {
+  .dg-title, .dg-sep, .dg-mini { display: none; }
+  .dg-body { grid-template-columns: 1fr; }
+  .dg-lib { display: none; }
+  .show-lib .dg-lib { display: block; position: absolute; z-index: 12; top: 0; left: 0; bottom: 0; width: min(260px, 80vw); box-sizing: border-box; box-shadow: var(--shadow); }
+  .dg-narrow-s { display: inline-block; }
+  .dg-menubar { position: relative; flex-wrap: wrap; }
+  .dg-menubar details { position: static; }
+  .dg-menubar details > div { max-height: 60vh; overflow: auto; }
+  .dg-top { padding: 4px 6px; }
+  .dg-top select { max-width: 104px; }
+}
 
 /* 🧭 Lộ trình */
 .rm-sum { position: sticky; top: -1px; z-index: 1; padding: 8px 0 10px; background: var(--panel); }

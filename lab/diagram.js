@@ -129,16 +129,24 @@ export function addEdge(d, a, b, o = {}) {
 }
 export const shapeOf = (d, id) => d.shapes.find((s) => s.id === id) || null;
 export const edgeOf = (d, id) => d.edges.find((e) => e.id === id) || null;
+/** Mây, nhà mạng, người dùng: nhìn từ ngoài không biết cổng nào. */
+export const PORTLESS = new Set(['cloud', 'isp', 'mplsCloud', 'publicCloud', 'cellTower', 'satellite', 'building', 'user']);
 /** Suggest an unused interface label for one endpoint (diagram note only). */
 export function suggestPortName(d, shapeId) {
-  const s = shapeOf(d, shapeId); if (!s || !isDevice(s)) return '';
+  const s = shapeOf(d, shapeId); if (!s || !isDevice(s) || PORTLESS.has(s.t)) return '';
   const used = new Set([...d.edges.filter((e) => e.a === shapeId || e.b === shapeId).map((e) => e.a === shapeId ? e.la : e.lb), ...(s.ports || []).map((p) => p.name)].filter(Boolean));
   const candidates = s.t === 'router' || s.t === 'l3switch'
     ? Array.from({ length: 64 }, (_, i) => `Gi0/${i}`)
     : s.t === 'switch' ? [...Array.from({ length: 24 }, (_, i) => `Fa0/${i + 1}`), ...Array.from({ length: 40 }, (_, i) => `Gi0/${i + 1}`)]
-      : s.t === 'server' ? Array.from({ length: 32 }, (_, i) => `eth${i}`)
-        : ['eth0', 'eth1', 'eth2', 'eth3'];
+      : Array.from({ length: 32 }, (_, i) => `eth${i}`);
   return candidates.find((name) => !used.has(name)) || '';
+}
+const PORT_LIMIT = { switch: 24, l3switch: 24, phone: 2, pc: 1, laptop: 1, printer: 1, camera: 1, mobile: 1, tablet: 1, posTerminal: 1, television: 1, atm: 1, iot: 1 };
+/** Số cổng của thiết bị và số dây cắm thật. limit = null: loại này gắn thêm cổng được (router, firewall, máy chủ…) nên không giới hạn. */
+export function portUsage(d, s) {
+  // Wi-Fi không tốn cổng; nét chấm trong sơ đồ là luồng logic (log, đăng nhập…), không phải dây cắm.
+  const used = d.edges.filter((e) => (e.a === s.id || e.b === s.id) && e.cable !== 'wifi' && e.dash !== 'dot').length;
+  return { used, limit: s.ports?.length || PORT_LIMIT[s.t] || null };
 }
 function ipv4Cidr(value) {
   const m = String(value || '').trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/);
@@ -162,14 +170,13 @@ export function validateNetwork(d) {
   const portUse = new Map();
   for (const s of d.shapes) {
     if (isDevice(s) && s.label) { if (names.has(s.label)) warn('duplicate-name', [names.get(s.label),s.id], `Tên thiết bị “${s.label}” bị trùng.`); else names.set(s.label,s.id); }
-    if (isDevice(s) && !d.edges.some((e) => e.a===s.id || e.b===s.id)) warn('unconnected', [s.id], `${s.label}: thiết bị chưa nối dây.`);
+    if (isDevice(s) && SHAPES[s.t].group !== 'physical' && !s.rackMounted && s.t !== 'ups' && s.t !== 'rack' && !d.edges.some((e) => e.a===s.id || e.b===s.id)) warn('unconnected', [s.id], `${s.label}: thiết bị chưa nối dây.`);
   }
   for (let i=0;i<d.edges.length;i++) for(let j=i+1;j<d.edges.length;j++) { const a=edgePath(d,d.edges[i]), b=edgePath(d,d.edges[j]); if(a && b && d.edges[i].a!==d.edges[j].a && d.edges[i].a!==d.edges[j].b && d.edges[i].b!==d.edges[j].a && d.edges[i].b!==d.edges[j].b && a.d===b.d) warn('overlapping-link',[d.edges[i].id,d.edges[j].id],'Hai dây có cùng đường đi.'); }
   const registerIp = (value, id, label) => { const a = ipv4Cidr(value); if (!a) return null; if (ips.has(a.ip)) warn('duplicate-ip', [ips.get(a.ip).id, id], `Địa chỉ IP ${value} bị trùng (${ips.get(a.ip).label}, ${label}).`); else ips.set(a.ip, { id, label }); return a; };
   for (const s of d.shapes.filter(isDevice)) {
-    const links = d.edges.filter((e) => e.a === s.id || e.b === s.id);
-    const capacity = s.ports?.length || (s.t === 'switch' || s.t === 'l3switch' ? 24 : s.t === 'router' ? 2 : 1);
-    if (links.length > capacity) warn('port-capacity', [s.id], `${s.label}: có ${links.length} dây nhưng thiết bị khai báo tối đa ${capacity} cổng.`);
+    const { used, limit } = portUsage(d, s);
+    if (limit && used > limit) warn('port-capacity', [s.id], `${s.label}: có ${used} dây nhưng thiết bị chỉ có ${limit} cổng.`);
     if (s.meta?.mgmtIp) registerIp(s.meta.mgmtIp.split('/')[0] + (s.meta.mgmtIp.includes('/') ? '/' + s.meta.mgmtIp.split('/')[1] : ''), s.id, s.label + ' (quản lý)');
     const names = new Set();
     for (const p of s.ports || []) {
@@ -186,6 +193,7 @@ export function validateNetwork(d) {
       const key = `${device.id}\u0000${port}`, use = portUse.get(key) || [];
       use.push(e.id); portUse.set(key, use);
     }
+    if (e.cable === 'serial') for (const s of [a, b]) if (['switch', 'l3switch', 'pc', 'laptop', 'printer', 'phone', 'ap', 'camera'].includes(s?.t)) warn('serial-end', [e.id, s.id], `${s.label}: cáp Serial chỉ nối giữa các router (WAN), thiết bị này dùng Ethernet.`);
     const ia = ipv4Cidr(pa?.ip), ib = ipv4Cidr(pb?.ip);
     const declaredSpeed = speedBps(e.speed);
     if (declaredSpeed) for (const [device, port, end] of [[a,pa,'A'],[b,pb,'B']]) {
@@ -675,15 +683,16 @@ function drawIcon(s) {
       return b;
     }
     case 'pc': return `<rect x="${x + 4}" y="${y}" width="${w - 8}" height="${h * 0.7}" rx="4" fill="${f}" stroke="${st}" stroke-width="2"/><rect x="${x + 10}" y="${y + 6}" width="${w - 20}" height="${r1(h * 0.7 - 12)}" fill="${st}" opacity="0.12"/><path d="M${cx} ${r1(y + h * 0.7)}v${r1(h * 0.16)}M${cx - w * 0.22} ${y + h - 2}h${w * 0.44}" stroke="${st}" stroke-width="2.4" stroke-linecap="round"/>`;
-    case 'laptop': return `<rect x="${x + w * 0.12}" y="${y}" width="${w * 0.76}" height="${h * 0.68}" rx="3" fill="${f}" stroke="${st}" stroke-width="2"/><path d="M${x} ${y + h - 3}h${w}l-${w * 0.08} -${h * 0.22}h-${w * 0.84}z" fill="${f}" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>`;
-    case 'phone': return box(8) + `<rect x="${x + 8}" y="${y + 7}" width="${w - 16}" height="${r1(h * 0.3)}" fill="${st}" opacity="0.15"/>` + [0, 1, 2].map((r) => [0, 1, 2].map((c) => `<circle cx="${r1(x + w * (0.3 + c * 0.2))}" cy="${r1(y + h * (0.55 + r * 0.14))}" r="2" fill="${st}"/>`).join('')).join('');
-    case 'ap': return `<circle cx="${cx}" cy="${y + h * 0.72}" r="4" fill="${st}"/>` + [0.2, 0.3, 0.4].map((k) => `<path d="M${r1(cx - w * k)} ${r1(y + h * 0.72 - w * k * 0.55)}A${r1(w * k)} ${r1(w * k)} 0 0 1 ${r1(cx + w * k)} ${r1(y + h * 0.72 - w * k * 0.55)}" fill="none" stroke="${st}" stroke-width="2.2" stroke-linecap="round"/>`).join('') + `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent"/>`;
+    case 'laptop': return `<rect x="10" y="1" width="44" height="30" rx="3" fill="${f}" stroke="${st}" stroke-width="2"/><rect x="14" y="5" width="36" height="22" rx="1" fill="${st}" opacity=".14"/>${line('M20 20l6-6 5 4 8-8', st, 1.6)}<path d="M10 32h44l8 10q1 3-2 3H4q-3 0-2-3z" fill="${f}" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>${line('M14 35.5h36M12 38.5h40', st, 1.4, ' stroke-dasharray="3 1.8" opacity=".7"')}<rect x="26" y="40.5" width="12" height="3" rx="1" fill="${st}" opacity=".45"/>`;
+    case 'phone': return `<rect x="8" y="6" width="35" height="44" rx="5" fill="${f}" stroke="${st}" stroke-width="2"/><rect x="1" y="2" width="11" height="48" rx="5" fill="#ede9fe" stroke="${st}" stroke-width="2"/><rect x="17" y="11" width="21" height="13" rx="2" fill="${st}" opacity=".18"/>${line('M20 15h11M20 19h7', st, 1.4)}${[0, 1, 2].map((r) => [0, 1, 2].map((c) => dot(20 + c * 7.5, 30 + r * 6.5, 2, st)).join('')).join('')}`;
+    // Access point gắn trần: thân tròn dẹt có đèn, sóng toả lên.
+    case 'ap': return `<rect x="0" y="0" width="56" height="48" fill="transparent"/>${line('M20 25q8-8 16 0M13.5 18.5q14.5-14 29 0M7 12q21-15 42 0', st, 2.3)}<path d="M7 38q0-7 21-7t21 7v2q0 6-21 6T7 40z" fill="${f}" stroke="${st}" stroke-width="2"/>${line('M7 38q0 6 21 6t21-6', st, 1.3)}${dot(28, 37, 2.4)}`;
     case 'homeRouter': return deviceDefs+`<path d="M${x+13} ${y+24}L${x+9} ${y+3}M${x+w-13} ${y+24}L${x+w-9} ${y+3}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round"/><path d="M${x+4} ${y+24}q${w/2-4}-12 ${w-8} 0v15q0 5-5 5H${x+9}q-5 0-5-5z" fill="${metal}" stroke="#475569" stroke-width="2"/><path d="M${cx-12} ${cy-2}q12-11 24 0M${cx-7} ${cy+1}q7-6 14 0" fill="none" stroke="#2563eb" stroke-width="2"/><circle cx="${x+18}" cy="${y+38}" r="1.9" fill="#22c55e"/><circle cx="${x+25}" cy="${y+38}" r="1.9" fill="#3b82f6"/><circle cx="${x+32}" cy="${y+38}" r="1.9" fill="#94a3b8"/>`;
     case 'loadBalancer': return deviceDefs+`<rect x="${x+12}" y="${y+18}" width="${w-24}" height="22" rx="5" fill="${screen}" stroke="#2563eb" stroke-width="2"/><path d="M${cx} ${y+18}V${y+7}M${cx} ${y+40}V${y+48}M${x+12} ${cy}H${x+4}M${x+w-12} ${cy}h8" stroke="#64748b" stroke-width="1.8"/><circle cx="${x+5}" cy="${cy}" r="3" fill="#22c55e"/><circle cx="${x+w-5}" cy="${cy}" r="3" fill="#22c55e"/><rect x="${cx-10}" y="${y+24}" width="20" height="4" rx="2" fill="#1d4ed8"/><rect x="${cx-10}" y="${y+31}" width="20" height="4" rx="2" fill="#1d4ed8" opacity=".6"/><path d="M${cx-4} ${y+10}l4-4 4 4" fill="none" stroke="#2563eb" stroke-width="1.8"/>`;
     case 'idsIps': return `<path d="M${cx} ${y+4}L${x+w-9} ${y+13}v11q0 14-${w/2-9} 21Q${x+9} ${y+38} ${x+9} ${y+24}V${y+13}Z" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/><path d="M${x+17} ${cy}h7l4-7 6 14 5-8h8" fill="none" stroke="#b91c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${cx}" cy="${y+17}" r="2" fill="#f97316"/>`;
     case 'mediaConverter': return deviceDefs+`<rect x="${x+5}" y="${y+11}" width="${w-10}" height="${h-22}" rx="6" fill="${metal}" stroke="#475569" stroke-width="2"/><rect x="${x+10}" y="${y+18}" width="15" height="17" rx="2" fill="#dbeafe" stroke="#2563eb"/><path d="M${x+13} ${y+22}h9m-9 5h9m-9 5h9" stroke="#60a5fa" stroke-width="1.5"/><path d="M${x+29} ${cy}h${w-40}m-6-5 6 5-6 5" fill="none" stroke="#f59e0b" stroke-width="2"/><circle cx="${x+w-12}" cy="${cy}" r="2" fill="#22c55e"/>`;
     case 'sdwanEdge': return deviceDefs+`<path d="M${x+8} ${y+11}h${w-16}v${h-22}H${x+8}z" fill="${dark}" stroke="#475569" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="11" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><path d="M${cx} ${cy-8}v16m-8-8h16m-14-6 12 12m0-12L${cx-6} ${cy+6}" stroke="#2563eb" stroke-width="1.7"/><circle cx="${x+14}" cy="${y+15}" r="2" fill="#4ade80"/><circle cx="${x+w-14}" cy="${y+15}" r="2" fill="#60a5fa"/>`;
-    case 'wirelessController': return deviceDefs+`<rect x="${x+6}" y="${y+10}" width="${w-12}" height="${h-20}" rx="5" fill="${metal}" stroke="#475569" stroke-width="2"/><circle cx="${x+17}" cy="${cy}" r="3" fill="#22c55e"/><path d="M${x+28} ${cy+8}q12-16 24 0m-20-5q8-10 16 0m-12-5q4-5 8 0" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/><path d="M${x+13} ${y+16}h8m-8 5h8m-8 5h8" stroke="#64748b" stroke-width="1.2"/>`;
+    case 'wirelessController': return deviceDefs+`<rect x="${x+6}" y="${y+10}" width="${w-12}" height="${h-20}" rx="5" fill="${metal}" stroke="#475569" stroke-width="2"/><circle cx="${x+17}" cy="${cy}" r="3" fill="#22c55e"/><path d="M${x+28} ${cy+8}q12-16 24 0m-20-5q8-10 16 0m-12-5q4-5 8 0" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>`;
     case 'olt': return `<rect x="${x+4}" y="${y+13}" width="${w-22}" height="${h-26}" rx="4" fill="${metal}" stroke="#475569" stroke-width="2"/>${[0,1,2,3].map(i=>`<rect x="${x+9+i*8}" y="${y+20}" width="5" height="7" rx="1" fill="#60a5fa"/>`).join('')}<circle cx="${x+11}" cy="${y+33}" r="2" fill="#22c55e"/><path d="M${x+46} ${cy}l14-13M${x+46} ${cy}h14M${x+46} ${cy}l14 13" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>`;
     case 'ont': return `<path d="M${x+3} ${cy+5}h11" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/><rect x="${x+14}" y="${y+16}" width="${w-24}" height="${h-30}" rx="5" fill="${metal}" stroke="#475569" stroke-width="2"/>${[0,1,2].map(i=>`<circle cx="${x+21+i*7}" cy="${y+23}" r="2" fill="${['#22c55e','#22c55e','#f59e0b'][i]}"/>`).join('')}<rect x="${x+38}" y="${y+28}" width="6" height="6" rx="1" fill="#93c5fd" stroke="#2563eb" stroke-width="1"/><rect x="${x+46}" y="${y+28}" width="6" height="6" rx="1" fill="#93c5fd" stroke="#2563eb" stroke-width="1"/><path d="M${x+19} ${y+31}h13" stroke="#94a3b8" stroke-width="1.5"/>`;
     case 'splitter': return `<path d="M${x+3} ${cy}h15" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/><path d="M${x+18} ${cy-5}L${x+36} ${cy-17}V${cy+17}L${x+18} ${cy+5}z" fill="#fef3c7" stroke="#d97706" stroke-width="2" stroke-linejoin="round"/><path d="M${x+36} ${cy-12}H${x+61}M${x+36} ${cy-4}H${x+61}M${x+36} ${cy+4}H${x+61}M${x+36} ${cy+12}H${x+61}" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>`;
@@ -699,32 +708,31 @@ function drawIcon(s) {
     case 'patchPanel': return `<rect x="${x+4}" y="${y+11}" width="${w-8}" height="${h-22}" rx="3" fill="#eef2f7" stroke="#475569" stroke-width="2"/><path d="M${x+9} ${y+19}h${w-18}m-${w-18} 8h${w-18}" stroke="#64748b" stroke-width="1"/>${Array.from({length:8},(_,i)=>`<rect x="${x+9+i*6}" y="${y+15}" width="4" height="6" rx="1" fill="${['#60a5fa','#f59e0b','#4ade80','#f87171'][i%4]}"/><rect x="${x+9+i*6}" y="${y+25}" width="4" height="6" rx="1" fill="${['#60a5fa','#f59e0b','#4ade80','#f87171'][i%4]}"/>`).join('')}`;
     case 'pdu': return deviceDefs+`<rect x="${x+18}" y="${y+6}" width="${w-36}" height="${h-9}" rx="5" fill="${dark}" stroke="#475569" stroke-width="2"/><circle cx="${cx}" cy="${y+12}" r="2" fill="#22c55e"/>${[0,1,2,3].map(i=>`<circle cx="${cx}" cy="${y+20+i*7}" r="2.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>`).join('')}<path d="M${cx} ${y+6}V${y+3}q0-2 3-2" fill="none" stroke="#64748b" stroke-width="2"/>`;
     case 'kvm': return deviceDefs+`<rect x="${x+5}" y="${y+13}" width="${w-10}" height="${h-20}" rx="4" fill="${metal}" stroke="#475569" stroke-width="2"/><rect x="${x+14}" y="${y+5}" width="${w-28}" height="22" rx="3" fill="#eef2f7" stroke="#64748b"/><rect x="${x+17}" y="${y+8}" width="${w-34}" height="16" fill="#bfdbfe"/><path d="M${cx} ${y+35}v7m-11 0h22" stroke="#475569" stroke-width="2"/><circle cx="${x+13}" cy="${y+39}" r="2" fill="#22c55e"/>`;
-    case 'precisionCooling': return deviceDefs+`<rect x="${x+10}" y="${y+4}" width="${w-20}" height="${h-8}" rx="5" fill="${metal}" stroke="#475569" stroke-width="2"/><rect x="${x+15}" y="${y+9}" width="${w-30}" height="${h-18}" rx="3" fill="#e0f2fe" stroke="#38bdf8"/><circle cx="${cx}" cy="${cy}" r="9" fill="#fff" stroke="#0284c7" stroke-width="1.5"/><path d="M${cx} ${cy-8}q-8 2-3 8 3 3 3 0m7 4q-2-8-8-3-3 3 0 3m-4 7q8-2 3-8-3-3-3 0" fill="#7dd3fc" stroke="#0284c7" stroke-width="1.2"/><circle cx="${x+19}" cy="${y+h-11}" r="2" fill="#22c55e"/>`;
+    case 'precisionCooling': return deviceDefs+`<rect x="${x+10}" y="${y+4}" width="${w-20}" height="${h-8}" rx="5" fill="${metal}" stroke="#475569" stroke-width="2"/><rect x="${x+15}" y="${y+9}" width="${w-30}" height="${h-18}" rx="3" fill="#e0f2fe" stroke="#38bdf8"/><circle cx="${cx}" cy="${cy}" r="9" fill="#fff" stroke="#0284c7" stroke-width="1.5"/>${line(`M${cx} ${cy-6}v12M${cx-5.2} ${cy-3}l10.4 6M${cx-5.2} ${cy+3}l10.4-6`, '#0284c7', 1.8)}<circle cx="${x+19}" cy="${y+h-11}" r="2" fill="#22c55e"/>`;
     case 'temperatureSensor': return `<rect x="${x+24}" y="${y+6}" width="16" height="34" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/><circle cx="${cx}" cy="${y+39}" r="7" fill="#f97316"/><rect x="${cx-3}" y="${y+14}" width="6" height="21" rx="3" fill="#fb923c"/><path d="M${x+43} ${y+14}h8m-8 8h6m-6 8h8" stroke="#64748b" stroke-width="1.5"/>`;
     case 'smokeSensor': return `<path d="M${x+8} ${y+38}q0-8 8-8 0-10 10-10 5-12 15-5 11-2 12 9 7 3 6 10 0 7-8 7H${x+16}q-8 0-8-3z" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/><circle cx="${cx}" cy="${y+34}" r="4" fill="#ef4444"/><path d="M${cx-6} ${y+18}q6-9 12 0m-17-3q11-15 22 0" fill="none" stroke="#94a3b8" stroke-width="1.5"/>`;
-    case 'doorAccess': return `<rect x="${x+13}" y="${y+4}" width="${w-26}" height="${h-8}" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><path d="M${cx-4} ${y+5}v${h-10}m-7-2h7" stroke="#1d4ed8" stroke-width="1.5"/><rect x="${x+4}" y="${cy-8}" width="12" height="16" rx="2" fill="#eef2f7"/><circle cx="${x+10}" cy="${cy-3}" r="1.5" fill="#4ade80"/><path d="M${x+6} ${cy+2}h8m-4-3v6" stroke="#e2e8f0" stroke-width="1"/>`;
+    case 'doorAccess': return `<rect x="24" y="3" width="32" height="46" rx="2" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><rect x="29" y="8" width="22" height="16" rx="1" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.3"/>${dot(50, 31, 2.4, '#1d4ed8')}<rect x="4" y="15" width="14" height="22" rx="2.5" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>${dot(11, 20, 1.8)}${[0, 1, 2].map((r) => dot(8.5, 26 + r * 3.5, 1, '#475569') + dot(13.5, 26 + r * 3.5, 1, '#475569')).join('')}`;
     case 'ipPbx': return box(8)+`<path d="M${x+17} ${y+13}q-5 1-5 6 2 15 22 21 5 0 6-5l-8-6-5 4q-7-3-9-10l4-5z" fill="${st}"/><path d="M${x+39} ${y+13}q8 4 8 12m-8-19q13 6 13 19" fill="none" stroke="${st}" stroke-width="2"/>`;
     case 'rack': { const units=s.rackUnits||12,used=Math.max(0,Math.min(units,s.rackUsed||0)),barW=(w-56)*used/units; return deviceDefs+`<rect x="${x+12}" y="${y+2}" width="${w-24}" height="${h-4}" rx="4" fill="#334155" stroke="#334155" stroke-width="2.5"/><rect x="${x+25}" y="${y+10}" width="${w-50}" height="${h-20}" rx="2" fill="#e2e8f0" fill-opacity=".18" stroke="#94a3b8" stroke-width="1"/><path d="M${x+19} ${y+12}v${h-24}M${x+w-19} ${y+12}v${h-24}" stroke="#cbd5e1" stroke-width="2"/>`+Array.from({length:units},(_,i)=>{const yy=y+12+(h-24)*(i/units);return `<path d="M${x+25} ${yy}h${w-50}" stroke="#cbd5e1" stroke-opacity=".28" stroke-width=".8"/><path d="M${x+19} ${yy}h6m${w-31} 0h6" stroke="#cbd5e1" stroke-width="1.1"/><circle cx="${x+16}" cy="${yy}" r="1.2" fill="#60a5fa"/><text x="${x+8}" y="${yy+3}" font-size="4.5" text-anchor="middle" fill="#e2e8f0">${units-i}U</text>`}).join('')+`<rect x="${x+28}" y="${y+5}" width="${w-56}" height="5" rx="2" fill="#0f172a"/><rect x="${x+28}" y="${y+5}" width="${barW}" height="5" rx="2" fill="#38bdf8"/><text x="${cx}" y="${y+9}" text-anchor="middle" font-size="5.5" font-weight="700" fill="#f8fafc">${used}/${units}U</text>`; }
-    case 'ups': return deviceDefs+`<rect x="${x+13}" y="${y+3}" width="${w-26}" height="${h-6}" rx="6" fill="${metal}" stroke="#a16207" stroke-width="2"/><rect x="${x+19}" y="${y+9}" width="${w-38}" height="14" rx="2" fill="#eef2f7"/><rect x="${x+22}" y="${y+12}" width="${w-44}" height="8" rx="1" fill="#86efac"/><path d="M${cx+2} ${y+11}l-5 7h4l-2 4 7-8h-4l2-3z" fill="#16a34a"/><circle cx="${x+23}" cy="${y+35}" r="3" fill="#22c55e"/><circle cx="${x+33}" cy="${y+35}" r="3" fill="#64748b"/><path d="M${x+42} ${y+35}h9" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>`;
+    case 'ups': return deviceDefs+`<rect x="${x+13}" y="${y+3}" width="${w-26}" height="${h-6}" rx="6" fill="${metal}" stroke="#a16207" stroke-width="2"/><rect x="${x+19}" y="${y+9}" width="${w-38}" height="14" rx="2" fill="#eef2f7"/><rect x="${x+22}" y="${y+12}" width="${w-44}" height="8" rx="1" fill="#86efac"/><path d="M${cx+2} ${y+11}l-5 7h4l-2 4 7-8h-4l2-3z" fill="#16a34a"/><circle cx="${x+23}" cy="${y+35}" r="3" fill="#22c55e"/><circle cx="${x+33}" cy="${y+35}" r="3" fill="#64748b"/><path d="M${x+40} ${y+35}h5" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>`;
     case 'nas': return deviceDefs+`<rect x="${x+5}" y="${y+4}" width="${w-10}" height="${h-8}" rx="6" fill="${metal}" stroke="#475569" stroke-width="2"/>`+[.28,.5,.72].map((k,i)=>`<rect x="${x+11}" y="${y+h*k-5}" width="${w-22}" height="8" rx="2" fill="${dark}" stroke="#64748b" stroke-width=".8"/><circle cx="${x+17}" cy="${y+h*k-1}" r="1.6" fill="#60a5fa"/><circle cx="${x+w-16}" cy="${y+h*k-1}" r="1.6" fill="#4ade80"/>`).join('');
-    case 'server': {
-      const glyph={webServer:'</>',mailServer:'✉',dnsServer:'DNS',dhcpServer:'DHCP',server:''}[s.t];
-      return deviceDefs+`<rect x="${x+5}" y="${y+3}" width="${w-10}" height="${h-6}" rx="5" fill="${dark}" stroke="#475569" stroke-width="2"/>`+[.25,.48,.71].map((k,i)=>`<rect x="${x+9}" y="${y+h*k-4}" width="${w-18}" height="8" rx="1.5" fill="${i===1?'#64748b':'#475569'}" stroke="#94a3b8" stroke-width=".6"/><circle cx="${x+w-13}" cy="${y+h*k}" r="1.5" fill="#4ade80"/>`).join('')+(glyph?`<circle cx="${x+13}" cy="${y+10}" r="6.5" fill="#dbeafe" stroke="#2563eb"/><text x="${x+13}" y="${y+12}" text-anchor="middle" font-size="${glyph.length>2?5.2:7}" font-weight="700" fill="#1d4ed8">${glyph}</text>`:'');
-    }
-    case 'serverCluster': return deviceDefs+`<path d="M${x+13} ${y+10}l${w/2-13} -6 ${w/2-13} 6m-${w/2-13} 0v${h-14}" fill="none" stroke="#60a5fa" stroke-width="1.5"/>`+[0,1,2].map(i=>`<rect x="${x+4+i*7}" y="${y+5+i*3}" width="${w-8-i*14}" height="${h-10-i*6}" rx="4" fill="${i===2?'#dbeafe':metal}" stroke="#475569" stroke-width="1.7"/>`).join('')+`<circle cx="${cx}" cy="${cy}" r="2.5" fill="#22c55e"/>`;
+    // Máy chủ: ba khay ổ đĩa có đèn, khe thoáng và nút nguồn.
+    case 'server': return `<rect x="1" y="1" width="42" height="58" rx="4" fill="${f}" stroke="${st}" stroke-width="2"/>${[6, 18, 30].map((yy) => `<rect x="6" y="${yy}" width="32" height="9" rx="1.5" fill="#fff" stroke="${st}" stroke-width="1.3"/>${line(`M10 ${yy + 4.5}h13`, st, 1.8)}${dot(29, yy + 4.5, 1.7)}${dot(34, yy + 4.5, 1.7, '#3b82f6')}`).join('')}${line('M8 46h18M8 50h18M8 54h18', st, 1.3)}<circle cx="34" cy="50" r="3.6" fill="#fff" stroke="${st}" stroke-width="1.5"/>${line('M34 48v2', st, 1.3)}`;
+    case 'serverCluster': return `${line('M11 40v7h42v-7M32 40v7', '#60a5fa')}${[3, 24, 45].map((xx) => `<rect x="${xx}" y="4" width="16" height="36" rx="2.5" fill="${metal}" stroke="#475569" stroke-width="1.8"/>${[9, 16, 23].map((yy) => `<rect x="${xx + 3}" y="${yy}" width="10" height="4.5" rx="1" fill="#dbeafe" stroke="#64748b" stroke-width=".8"/>`).join('')}${dot(xx + 8, 34, 1.8)}`).join('')}${dot(32, 47, 3, '#2563eb')}`;
     case 'cluster': return `<path d="M${cx} ${cy}L${x+17} ${y+15}m${w-34} 0L${cx} ${cy}m0 0L${x+17} ${y+h-13}m${w-34} 0L${cx} ${cy}" stroke="#38bdf8" stroke-width="2"/>${[[x+5,y+5],[x+w-27,y+5],[x+5,y+h-23],[x+w-27,y+h-23]].map(([px,py],i)=>`<rect x="${px}" y="${py}" width="22" height="18" rx="4" fill="${['#dbeafe','#ede9fe','#dcfce7','#ffedd5'][i]}" stroke="${['#2563eb','#7c3aed','#16a34a','#ea580c'][i]}" stroke-width="1.8"/><circle cx="${px+6}" cy="${py+6}" r="2" fill="${['#60a5fa','#a78bfa','#4ade80','#fb923c'][i]}"/><path d="M${px+11} ${py+6}h7m-7 5h7" stroke="#64748b" stroke-width="1"/>`).join('')}`;
     case 'user': return `<path d="M${cx} ${y+6}a8 8 0 1 1 0 16 8 8 0 0 1 0-16" fill="#f3c9a5" stroke="#9a5b3c" stroke-width="1.5"/><path d="M${x+w*.18} ${y+h-3}q2-${h*.38} ${w*.3}-${h*.38}h${w*.2}q${w*.28} 0 ${w*.3} ${h*.38}z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/><path d="M${cx-6} ${y+15}q6 5 12 0" fill="none" stroke="#9a5b3c" stroke-width="1.3"/>`;
     case 'objectStorage': return `<path d="M${x+5} ${y+15}q0-10 12-10h${w-29}q12 0 12 10v25q0 7-7 7H${x+12}q-7 0-7-7z" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><path d="M${x+5} ${y+15}q0 9 12 9h${w-29}q12 0 12-9M${cx-4} ${y+24}v16m0 0-5-5m5 5 5-5" fill="none" stroke="#1d4ed8" stroke-width="1.8"/>`;
     case 'blockStorage': return deviceDefs+`<rect x="${x+6}" y="${y+8}" width="${w-12}" height="${h-16}" rx="4" fill="${metal}" stroke="#475569" stroke-width="2"/><rect x="${x+12}" y="${y+13}" width="${w-24}" height="${h-26}" rx="2" fill="#e2e8f0" stroke="#94a3b8"/><circle cx="${x+19}" cy="${cy}" r="5" fill="#94a3b8" stroke="#475569"/><circle cx="${x+19}" cy="${cy}" r="1.5" fill="#eef2f7"/><path d="M${x+29} ${y+19}h${w-42}m-${w-42} 7h${w-42}" stroke="#64748b" stroke-width="2"/>`;
     case 'database': return `<path d="M${x+6} ${y+11}c0-10 ${w-12}-10 ${w-12} 0v${h-22}c0 10-${w-12} 10-${w-12} 0z" fill="#edf2ff" stroke="#5266a8" stroke-width="2.2"/><path d="M${x+6} ${y+11}c0 10 ${w-12} 10 ${w-12} 0M${x+6} ${cy}c0 10 ${w-12} 10 ${w-12} 0" fill="none" stroke="#7184c2" stroke-width="1.6"/><circle cx="${x+20}" cy="${y+20}" r="2" fill="#93c5fd"/><circle cx="${x+29}" cy="${y+20}" r="2" fill="#60a5fa"/>`;
     case 'runner': return `<rect x="${x+6}" y="${y+5}" width="${w-12}" height="${h-10}" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/><circle cx="${cx}" cy="${y+17}" r="8" fill="#bae6fd" stroke="#0284c7" stroke-width="1.5"/><path d="M${cx-3} ${y+14}v6l6-3z" fill="#0369a1"/><path d="M${x+15} ${y+h-10}h${w-30}" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>`;
-    case 'cache': return `<path d="M${x+9} ${y+8}h${w-18}v${h-16}H${x+9}z" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>${[0,1].map(i=>`<path d="M${x+14} ${y+17+i*14}h${w-28}" stroke="#f87171" stroke-width="1.5"/><circle cx="${x+18+i*18}" cy="${y+24+i*2}" r="3" fill="#ef4444"/>`).join('')}`;
+    case 'cache': return `${[6, 30].map((yy) => `<rect x="7" y="${yy}" width="50" height="16" rx="4" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>${dot(14, yy + 8, 2, '#22c55e')}${line(`M45 ${yy + 8}h6`, '#f87171')}`).join('')}<path d="M36 5L22 28h9l-4 19 15-25h-10z" fill="#fde047" stroke="#b45309" stroke-width="1.8" stroke-linejoin="round"/>`;
     case 'autoscaling': return `<circle cx="${cx}" cy="${cy}" r="17" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/><path d="M${cx-5} ${cy-18}l5-5 5 5m-5-5v8m5 25-5 5-5-5m5 5v-8" fill="none" stroke="#2563eb" stroke-width="2"/>${[[-11,-5],[11,-5],[0,9]].map(([dx,dy])=>`<rect x="${cx+dx-5}" y="${cy+dy-4}" width="10" height="8" rx="2" fill="#dbeafe" stroke="#2563eb"/>`).join('')}`;
     case 'function': return `<path d="M${x+18} ${y+9}q-7 0-7 8v5q0 5-5 5 5 0 5 5v5q0 7 7 7m${w-36} -35q7 0 7 8v5q0 5 5 5-5 0-5 5v5q0 7-7 7" fill="none" stroke="#7c3aed" stroke-width="2.5"/><path d="M${cx-5} ${y+17}l-5 9h7l-2 9 8-12h-7l3-6z" fill="#f59e0b"/>`;
     case 'vault': return `<circle cx="${cx}" cy="${cy}" r="20" fill="#e0e7ff" stroke="#4f46e5" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="13" fill="#c7d2fe" stroke="#6366f1" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="4" fill="#4f46e5"/><path d="M${cx} ${cy-13}v7m13 6h-7m-6 13v-7m-13-6h7" stroke="#4338ca" stroke-width="2"/>`;
     case 'iam': return `<circle cx="${x+20}" cy="${y+18}" r="8" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/><path d="M${x+7} ${y+h-7}q2-17 13-17t13 17z" fill="#60a5fa" stroke="#2563eb" stroke-width="2"/><circle cx="${x+45}" cy="${cy}" r="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/><path d="M${x+53} ${cy}h8m-4 0v4" stroke="#b45309" stroke-width="2.5"/>`;
     case 'satellite': return `<rect x="${cx-8}" y="${cy-7}" width="16" height="14" rx="3" transform="rotate(-35 ${cx} ${cy})" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/><path d="M${x+3} ${y+10}l14 2-4 14-14-2zM${x+w-3} ${y+h-10}l-14-2 4-14 14 2z" fill="#93c5fd" stroke="#2563eb" stroke-width="1.5"/><path d="M${x+16} ${y+18}l14 10m6-15q10-2 12 6m-15-12q16-4 19 10" fill="none" stroke="#64748b" stroke-width="1.5"/>`;
-    case 'camera': return `<path d="M${x+8} ${y+16}h${w-16}v${h-22}H${x+8}z" fill="#e2e8f0" stroke="#475569" stroke-width="2"/><path d="M${x+8} ${y+16}l10-8h${w-18}v8" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/><circle cx="${cx+8}" cy="${cy-2}" r="10" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/><circle cx="${cx+8}" cy="${cy-2}" r="4" fill="#1e3a8a"/><path d="M${x+22} ${y+h-6}v4m-6 0h12" stroke="#475569" stroke-width="2"/>`;
+    // Camera thân dài gắn tường, nhìn nghiêng.
+    case 'camera': return `<rect x="4" y="28" width="6" height="20" rx="2" fill="#cbd5e1" stroke="#475569" stroke-width="1.8"/>${line('M10 38h10q6 0 6-7v-3', '#475569', 3.5)}<rect x="12" y="9" width="38" height="18" rx="5" fill="#f1f5f9" stroke="#475569" stroke-width="2"/><rect x="44" y="6" width="16" height="24" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><circle cx="52" cy="18" r="6" fill="#fff" stroke="#2563eb" stroke-width="1.8"/>${dot(52, 18, 2.8, '#1e3a8a')}${dot(18, 15, 1.8, '#ef4444')}${line('M17 21h20', '#94a3b8', 1.6)}`;
     case 'iot': return `<rect x="${x+12}" y="${y+7}" width="${w-24}" height="${h-14}" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="8" fill="#86efac" stroke="#16a34a" stroke-width="2"/><path d="M${x+5} ${y+14}q-7 12 0 24m${w-10}-24q7 12 0 24M${cx-4} ${cy}h8m-4-4v8" fill="none" stroke="#15803d" stroke-width="1.7"/>`;
     case 'television': return `<rect x="${x+4}" y="${y+5}" width="${w-8}" height="${h-15}" rx="4" fill="#eef2f7" stroke="#475569" stroke-width="2"/><rect x="${x+8}" y="${y+9}" width="${w-16}" height="${h-23}" rx="2" fill="#93c5fd"/><path d="M${cx} ${y+h-10}v5m-10 0h20" stroke="#475569" stroke-width="2"/><path d="M${x+13} ${cy}q10-12 20 0t18 0" fill="none" stroke="#fff" stroke-width="1.7"/>`;
     case 'monitor': return `<rect x="${x+4}" y="${y+3}" width="${w-8}" height="${h-13}" rx="4" fill="#eef2f7" stroke="#475569" stroke-width="2"/><rect x="${x+8}" y="${y+7}" width="${w-16}" height="${h-21}" rx="2" fill="#e0f2fe"/><path d="M${x+12} ${cy+7}l8-8 7 5 8-12 8 9 8-5" fill="none" stroke="#0284c7" stroke-width="2.4"/><path d="M${cx} ${y+h-10}v7m-9 0h18" stroke="#475569" stroke-width="2"/>`;
@@ -764,7 +772,7 @@ function drawIcon(s) {
     case 'untrustedZone': return `<rect x="${x+4}" y="${y+5}" width="${w-8}" height="${h-10}" rx="9" fill="#fee2e2" fill-opacity=".65" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="3 3"/><path d="M${cx} ${y+12}l11 4v8q-2 9-11 13-9-4-11-13v-8z" fill="#fecaca" stroke="#b91c1c" stroke-width="1.5"/><path d="M${cx-5} ${cy-4}l10 10m0-10-10 10" stroke="#b91c1c" stroke-width="2"/>`;
     case 'redundancyMark': return `<circle cx="${cx}" cy="${cy}" r="17" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/><path d="M${cx-11} ${cy-3}a12 12 0 0 1 20-6l3 4m0-7v7h-7m10 8a12 12 0 0 1-20 6l-3-4m0 7v-7h7" fill="none" stroke="#2563eb" stroke-width="2.3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3" fill="#60a5fa"/>`;
     case 'faultMark': return `<path d="M${cx} ${y+5}L${x+w-7} ${y+h-6}H${x+7}Z" fill="#fee2e2" stroke="#dc2626" stroke-width="2.5"/><path d="M${cx} ${y+19}v12m0 5v1" stroke="#b91c1c" stroke-width="3" stroke-linecap="round"/><path d="M${x+10} ${y+10}l6 5m${w-22}-5-6 5" stroke="#f87171" stroke-width="1.5"/>`;
-    case 'printer': return `<rect x="${x + w * 0.2}" y="${y}" width="${w * 0.6}" height="${h * 0.3}" fill="#fff" stroke="${st}" stroke-width="1.6"/><rect x="${x}" y="${y + h * 0.28}" width="${w}" height="${h * 0.45}" rx="5" fill="${f}" stroke="${st}" stroke-width="2"/><rect x="${x + w * 0.2}" y="${y + h * 0.62}" width="${w * 0.6}" height="${h * 0.36}" fill="#fff" stroke="${st}" stroke-width="1.6"/>`;
+    case 'printer': return `<path d="M14 16V1h22l6 6v9" fill="#fff" stroke="${st}" stroke-width="1.7" stroke-linejoin="round"/><rect x="1" y="14" width="54" height="23" rx="5" fill="${f}" stroke="${st}" stroke-width="2"/>${line('M8 21h12', st, 1.8)}${dot(42, 21, 2)}${dot(48, 21, 2, '#f59e0b')}<rect x="12" y="28" width="32" height="19" rx="1" fill="#fff" stroke="${st}" stroke-width="1.7"/>${line('M17 34h22M17 38.5h22M17 43h13', '#94a3b8', 1.5)}`;
     case 'cloud': return `<path d="M${r1(x + w * 0.25)} ${y + h * 0.85}h${w * 0.55}a${w * 0.17} ${h * 0.26} 0 0 0 0-${h * 0.52}a${w * 0.22} ${h * 0.32} 0 0 0-${w * 0.38}-${h * 0.14}a${w * 0.17} ${h * 0.26} 0 0 0-${w * 0.17} ${h * 0.66}z" fill="${f}" stroke="${st}" stroke-width="2" stroke-linejoin="round"/>`;
     case 'triangle': return `<path d="M${cx} ${y}L${x + w} ${y + h}H${x}Z" fill="${f}" stroke="${st}" stroke-width="2"/>`;
     case 'hexagon': return `<path d="M${x + w * .25} ${y}H${x + w * .75}L${x + w} ${cy}L${x + w * .75} ${y + h}H${x + w * .25}L${x} ${cy}Z" fill="${f}" stroke="${st}" stroke-width="2"/>`;
@@ -776,7 +784,7 @@ function drawIcon(s) {
   }
 }
 // Hình nằm ngoài danh sách này vẽ theo đúng w/h của nó; còn lại vẽ trong khung mặc định rồi co giãn.
-const PARAMETRIC = new Set(['router', 'switch', 'l3switch', 'firewall', 'server', 'pc', 'laptop', 'phone', 'ap', 'wlc', 'printer', 'cloud', 'rack', 'triangle', 'hexagon', 'cylinder', 'star', 'lock', 'blockArrow']);
+const PARAMETRIC = new Set(['router', 'switch', 'l3switch', 'firewall', 'pc', 'wlc', 'cloud', 'rack', 'triangle', 'hexagon', 'cylinder', 'star', 'lock', 'blockArrow']);
 function icon(s) {
   if (PARAMETRIC.has(s.t)) return drawIcon(s);
   const S = SHAPES[s.t], k = (n) => +n.toFixed(4);
@@ -809,7 +817,7 @@ export function shapeSvg(s) {
     body=`<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="2" fill="#334155" stroke="#0f172a" stroke-width="1.2"/><rect x="${s.x+2}" y="${s.y+2}" width="5" height="${Math.max(4,s.h-4)}" rx="1" fill="${rail}"/><path d="M${s.x+10} ${s.y+2}h${s.w-20}v${Math.max(3,s.h-4)}h-${s.w-20}z" fill="#1e293b" stroke="#64748b" stroke-width=".55"/><text x="${s.x+13}" y="${mid+3}" font-size="${name.length>9?7:8}" font-family="sans-serif" font-weight="700" fill="#f8fafc">${name}</text>${face}<circle cx="${s.x+s.w-7}" cy="${mid}" r="1.7" fill="#4ade80"/>`;
   } else if (isDevice(s)) {
     const metaLine = [s.meta?.hostname, s.meta?.mgmtIp].filter(Boolean).join(' · ');
-    body = icon(s) + labOut(s.label, s.x + s.w / 2, s.y + s.h + s.fs + 3) + labOut(s.sub, s.x + s.w / 2, s.y + s.h + s.fs * 2 + 7, 'middle', s.fs - 2, 400, '#5b6573') + (s.showMeta && metaLine ? labOut(metaLine, s.x + s.w / 2, s.y + s.h + s.fs * (s.sub ? 3 : 2) + (s.sub ? 10 : 6), 'middle', s.fs - 2, 400, '#5266a8') : '');
+    body = icon(s) + labOut(s.label, s.x + s.w / 2, s.y + s.h + s.fs + 3) + `<g class="dg-subs">${labOut(s.sub, s.x + s.w / 2, s.y + s.h + s.fs * 2 + 7, 'middle', s.fs - 2, 400, '#5b6573')}</g>` + (s.showMeta && metaLine ? labOut(metaLine, s.x + s.w / 2, s.y + s.h + s.fs * (s.sub ? 3 : 2) + (s.sub ? 10 : 6), 'middle', s.fs - 2, 400, '#5266a8') : '');
   } else if (isContainer(s)) {
     body = `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="12" fill="${esc(s.fill)}" fill-opacity="0.06" ${stroke}/>` + (s.t === 'swimlane' ? `<path d="M${s.x} ${s.y + s.h / 3}H${s.x + s.w}M${s.x} ${s.y + 2 * s.h / 3}H${s.x + s.w}" stroke="${esc(s.stroke)}" stroke-width="1" stroke-dasharray="6 4"/>` : '') + lab(s.label, s.x + 12, s.y + s.fs + 8, 'start', s.fs, 700, s.stroke);
   } else if (s.iconOnly || SHAPES[s.t]?.iconOnly) {
@@ -829,7 +837,9 @@ export function shapeSvg(s) {
   } else {
     const shape = s.t === 'ellipse' || s.t === 'connector' ? `<ellipse cx="${s.x + s.w / 2}" cy="${s.y + s.h / 2}" rx="${s.w / 2}" ry="${s.h / 2}"` : s.t === 'decision' ? `<path d="M${s.x + s.w/2} ${s.y}L${s.x+s.w} ${s.y+s.h/2}L${s.x+s.w/2} ${s.y+s.h}L${s.x} ${s.y+s.h/2}Z"` : s.t === 'flowData' ? `<path d="M${s.x+16} ${s.y}H${s.x+s.w}L${s.x+s.w-16} ${s.y+s.h}H${s.x}Z"` : s.t === 'document' ? `<path d="M${s.x} ${s.y}H${s.x+s.w}V${s.y+s.h-8}Q${s.x+s.w*.75} ${s.y+s.h+4} ${s.x+s.w*.5} ${s.y+s.h-6}T${s.x} ${s.y+s.h-6}Z"` : s.t === 'terminator' ? `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.h/2}"` : s.t === 'note' ? `<path d="M${s.x} ${s.y}h${s.w - 14}l14 14v${s.h - 14}h-${s.w}z"` : s.t === 'callout' ? `<path d="M${s.x} ${s.y}h${s.w}v${s.h * .72}h-${s.w * .62}l-${s.w * .18} ${s.h * .28}v-${s.h * .28}h-${s.w * .2}z"` : `<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.radius ?? (s.t === 'round' ? 14 : 2)}"`;
     const lines = String(s.label || '').split('\n').length;
-    body = `${shape} fill="${esc(s.fill)}" ${stroke}/>` + (s.t === 'table' ? `<path d="M${s.x} ${s.y + s.h / 3}H${s.x + s.w}M${s.x} ${s.y + 2 * s.h / 3}H${s.x + s.w}M${s.x + s.w / 3} ${s.y}V${s.y + s.h}M${s.x + 2 * s.w / 3} ${s.y}V${s.y + s.h}" stroke="${esc(s.stroke)}"/>` : '') + lab(s.label, s.x + s.w / 2, s.y + s.h / 2 - ((lines - 1) * (s.fs + 3)) / 2 + s.fs / 3, 'middle', s.fs, 600);
+    body = `${shape} fill="${esc(s.fill)}" ${stroke}/>` + (s.t === 'table' && s.label ? Array.from({ length: lines - 1 }, (_, i) => `<path d="M${s.x} ${r1(s.y + s.h * (i + 1) / lines)}H${s.x + s.w}" stroke="${esc(s.stroke)}" stroke-width="1"/>`).join('') : s.t === 'table' ? `<path d="M${s.x} ${s.y + s.h / 3}H${s.x + s.w}M${s.x} ${s.y + 2 * s.h / 3}H${s.x + s.w}M${s.x + s.w / 3} ${s.y}V${s.y + s.h}M${s.x + 2 * s.w / 3} ${s.y}V${s.y + s.h}" stroke="${esc(s.stroke)}"/>` : '') + (s.t === 'table' ? String(s.label).split('\n').map((ln, i) => lab(ln, s.x + s.w / 2, s.y + s.h * (i + 0.5) / lines + s.fs / 3, 'middle', s.fs, 600)).join('')
+      : s.t === 'note' && lines > 1 ? lab(s.label, s.x + 12, s.y + s.h / 2 - ((lines - 1) * (s.fs + 3)) / 2 + s.fs / 3, 'start', s.fs, 600)
+        : lab(s.label, s.x + s.w / 2, s.y + s.h / 2 - ((lines - 1) * (s.fs + 3)) / 2 + s.fs / 3, 'middle', s.fs, 600));
   }
   return `<g data-id="${s.id}" class="dg-shape"${s.op != null && s.op < 1 ? ` opacity="${s.op}"` : ''}${s.shadow ? ' filter="url(#dg-shadow)"' : ''}>${body}</g>`;
 }
@@ -846,6 +856,8 @@ function portTagSpots(d) {
   const placed = d.shapes.filter((s) => !isContainer(s) && s.t !== 'note' && s.t !== 'text').map((s) => ({ l: s.x, r: s.x + s.w, t: s.y, b: s.y + s.h + 16 }));
   const paths = d.edges.map((e) => [e, edgePath(d, e)]).filter(([, p]) => p);
   for (const [e, p] of paths) if (e.label) placed.push(box(p.mid.x, p.mid.y, String(e.label).length * 6.4 + 8));
+  // Dòng phụ dưới thiết bị: tránh nếu còn chỗ, hết chỗ mới chịu đè.
+  const subs = d.shapes.filter((s) => s.sub && isDevice(s) && !s.rackMounted).map((s) => box(s.x + s.w / 2, s.y + s.h + s.fs * 2 + 4, s.sub.length * 5.2, 11));
   const out = new Map();
   for (const [e, p] of paths) {
     for (const [end, text, from, far] of [['a', e.la, p.a, e.style === 'straight' ? p.b : p.mid], ['b', e.lb, p.b, e.style === 'straight' ? p.a : p.mid]]) {
@@ -854,9 +866,8 @@ function portTagSpots(d) {
       const at = (s, side) => ({ x: from.x + ux * s - uy * side, y: from.y + uy * s + ux * side });
       const base = Math.min(28, len * 0.3), max = e.style === 'straight' ? len / 2 : len, side = Math.abs(ux) * 18 + Math.abs(uy) * (w / 2 + 5);
       let spot = null;
-      for (const sd of [0, side, -side]) {
-        for (let s = base; !spot && s <= max; s += 4) { const q = at(s, sd); if (!placed.some((b) => hit(box(q.x, q.y, w), b))) spot = q; }
-        if (spot) break;
+      for (const blocks of [[...placed, ...subs], placed]) for (const sd of [0, side, -side]) {
+        for (let s = base; !spot && s <= max; s += 4) { const q = at(s, sd); if (!blocks.some((b) => hit(box(q.x, q.y, w), b))) spot = q; }
       }
       spot ||= at(base, 0);
       placed.push(box(spot.x, spot.y, w));
@@ -902,7 +913,7 @@ export function edgeSvg(d, e, options = {}) {
   const waves = e.cable === 'wifi' ? `<path d="M${r1(p.mid.x - 10)} ${r1(p.mid.y - 7)}Q${r1(p.mid.x)} ${r1(p.mid.y - 16)} ${r1(p.mid.x + 10)} ${r1(p.mid.y - 7)}M${r1(p.mid.x - 6)} ${r1(p.mid.y - 3)}Q${r1(p.mid.x)} ${r1(p.mid.y - 8)} ${r1(p.mid.x + 6)} ${r1(p.mid.y - 3)}" fill="none" stroke="${col}" stroke-width="1.5"/>` : '';
   return `<g data-id="${e.id}" class="dg-edge"><path d="${p.d}" fill="none" stroke="transparent" stroke-width="14" class="dg-hit"/>` +
     `<path d="${linePath}" fill="none" stroke="${col}" stroke-width="${e.width}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linecap="round" stroke-linejoin="round"/>${waves}` +
-    arrow(p.b,p.ang,edgeArrowType(e,'B')) + arrow(p.a,p.ang0,edgeArrowType(e,'A')) + tag(e.la, nearA.x, nearA.y) + tag(e.lb, nearB.x, nearB.y) + tag(e.label, p.mid.x, p.mid.y, true) + '</g>';
+    arrow(p.b,p.ang,edgeArrowType(e,'B')) + arrow(p.a,p.ang0,edgeArrowType(e,'A')) + `<g class="dg-ptags">${tag(e.la, nearA.x, nearA.y)}${tag(e.lb, nearB.x, nearB.y)}</g>` + tag(e.label, p.mid.x, p.mid.y, true) + '</g>';
 }
 /** Khung bao toàn sơ đồ (kể cả chữ dưới thiết bị). */
 export function bounds(d, pad = 30) {
@@ -913,7 +924,9 @@ export function bounds(d, pad = 30) {
       : (s.iconOnly || SHAPES[s.t]?.iconOnly) ? s.fs + 3 : s.t === 'messageCall' || s.t === 'messageReturn' ? 0
         : isDevice(s) ? (s.label ? s.fs + 3 : 0) + (s.sub ? s.fs + 3 : 0) + (hasMeta ? s.fs + 3 : 0) : 0;
     const above = s.t === 'messageCall' || s.t === 'messageReturn' ? s.fs + 8 : 0;
-    return { x0: s.x, y0: s.y - above, x1: s.x + s.w, y1: s.y + s.h + labelExtra };
+    // Tên và dòng phụ thường rộng hơn hình: tính cả vào để ảnh xuất không bị cắt chữ.
+    const over = isDevice(s) && !s.rackMounted ? Math.max(0, (Math.max(...String(s.label).split('\n').map((l) => l.length * s.fs * 0.56), String(s.sub || '').length * (s.fs - 2) * 0.5) - s.w) / 2) : 0;
+    return { x0: s.x - over, y0: s.y - above, x1: s.x + s.w + over, y1: s.y + s.h + labelExtra };
   });
   const addPoint = (x, y, width = 0, height = 0) => boxes.push({ x0: x - width / 2, y0: y - height / 2, x1: x + width / 2, y1: y + height / 2 });
   for (const e of d.edges) {
@@ -1072,9 +1085,9 @@ function namePorts(d) {
   const net = (s) => SHAPES[s?.t]?.group === 'net';
   for (const e of d.edges) {
     const a = shapeOf(d, e.a), b = shapeOf(d, e.b);
-    if (!net(a) || !net(b) || e.cable === 'wifi') continue;
-    if (!e.la && a.t !== 'cloud') e.la = suggestPortName(d, a.id);
-    if (!e.lb && b.t !== 'cloud') e.lb = suggestPortName(d, b.id);
+    if (!net(a) || !net(b) || e.cable === 'wifi' || e.dash === 'dot') continue; // dây chấm là quan hệ logic, không cắm cổng nào
+    e.la ||= suggestPortName(d, a.id);
+    e.lb ||= suggestPortName(d, b.id);
   }
 }
 const T = (build) => () => { const d = emptyDiagram(); build(d); namePorts(d); return d; };
@@ -1084,7 +1097,24 @@ const G = (group, id, vi, en, shapes, edges) => ({ id, group, vi, en, build: T((
   const m = {};
   for (const [k, t, x, y, o] of shapes) { const [label, sub] = String(o).split('|'); m[k] = addShape(d, t, x, y, typeof o === 'string' ? { label, sub } : o); }
   for (const [a, b, o] of edges) link(d, m[a], m[b], typeof o === 'string' ? { label: o } : o);
+  if (m.plan) placePlan(d, m.plan);
+  const up = Math.min(0, ...d.shapes.map((s) => s.y)); // mẫu vẽ thêm tầng phía trên: dời cả sơ đồ về toạ độ dương
+  for (const s of d.shapes) s.y -= up;
 }) });
+/** Ghi chú kế hoạch đặt bên phải làm sơ đồ dẹt, vừa khung thì hình bé xíu: chuyển xuống dưới, dài thì chia 2 cột. */
+function placePlan(d, note) {
+  const b = bounds({ ...d, shapes: d.shapes.filter((s) => s !== note) }, 0), lines = note.label.split('\n');
+  if (note.x < b.x + b.w * 0.7) return; // mẫu đã tự chọn chỗ khác
+  const half = snap((b.w - 20) / 2), fits = Math.max(...lines.map((l) => l.length)) * 6.6 + 24 <= half;
+  let cut = Math.ceil(lines.length / 2);
+  while (lines[cut - 1]?.endsWith(',')) cut++; // không cắt giữa câu
+  const box = (ls) => ({ label: ls.join('\n'), h: 24 + ls.length * 16 });
+  Object.assign(note, { x: snap(b.x), y: snap(b.y + b.h + 24) }, box(lines), { w: snap(b.w) });
+  if (!fits || lines.length < 4 || cut >= lines.length) return;
+  Object.assign(note, box(lines.slice(0, cut)), { w: half });
+  const more = addShape(d, 'note', note.x + half + 20, note.y, { ...box(lines.slice(cut)), w: half });
+  note.h = more.h = Math.max(note.h, more.h);
+}
 const FO = { cable: 'fiber' }, WIFI = { cable: 'wifi' }, VPN = { cable: 'vpn', dash: 'dash' };
 const zone = (k, x, y, w, h, label, c = '#2f6fde') => [k, 'zone', x, y, { w, h, label, fill: c, stroke: c }];
 const plan = (x, y, lines, w = 330) => ['plan', 'note', x, y, { label: lines.join('\n'), w, h: 24 + lines.length * 19 }];
@@ -1103,13 +1133,13 @@ export const TEMPLATES = [
   // Campus phân cấp: biên Internet có firewall HA, core gộp cổng, distribution chạy HSRP, access nối hai đường lên.
   G(GE, 'campus', 'Campus 3 lớp', 'Three-tier campus', [
     plan(960, 140, ['VLAN 10 · Kế toán · 10.1.10.0/24', 'VLAN 20 · Thoại · 10.1.20.0/24', 'VLAN 30 · Wi-Fi · 10.1.30.0/23', 'VLAN 40 · Kinh doanh · 10.1.40.0/24', 'VLAN 99 · Quản trị · 10.1.99.0/24', 'Gateway: HSRP VIP .1 trên DSW1 và DSW2', 'STP root trùng với HSRP Active (DSW1)', 'Core ↔ Distribution: link Layer 3 /30, OSPF area 0', 'Access ↔ Distribution: trunk 802.1Q']),
-    zone('ze', 40, 10, 860, 115, 'BIÊN INTERNET', GRAY), zone('zc', 40, 140, 860, 115, 'CORE', RED), zone('zd', 40, 270, 860, 115, 'DISTRIBUTION', ORANGE), zone('za', 40, 400, 860, 235, 'ACCESS', GREEN),
-    ['net', 'cloud', 110, 30, 'INTERNET'], ['f1', 'firewall', 330, 35, 'FW1|Active'], ['f2', 'firewall', 560, 35, 'FW2|Standby'],
+    zone('ze', 40, -120, 860, 245, 'BIÊN INTERNET', GRAY), zone('zc', 40, 140, 860, 115, 'CORE', RED), zone('zd', 40, 270, 860, 115, 'DISTRIBUTION', ORANGE), zone('za', 40, 400, 860, 235, 'ACCESS', GREEN),
+    ['net', 'cloud', 435, -105, 'INTERNET|2 nhà mạng'], ['f1', 'firewall', 330, 35, 'FW1|Active'], ['f2', 'firewall', 560, 35, 'FW2|Standby'],
     ['c1', 'l3switch', 330, 165, 'CORE1'], ['c2', 'l3switch', 560, 165, 'CORE2'], ['wlc', 'wlc', 770, 165, 'WLC|Quản lý AP'],
     ['d1', 'l3switch', 220, 295, 'DSW1|HSRP Active, STP root'], ['d2', 'l3switch', 670, 295, 'DSW2|HSRP Standby'],
     ['a1', 'switch', 90, 425, 'ASW1'], ['a2', 'switch', 310, 425, 'ASW2'], ['a3', 'switch', 580, 425, 'ASW3'], ['a4', 'switch', 790, 425, 'ASW4'],
     ['h1', 'pc', 90, 545, 'PC-KT|VLAN 10'], ['h2', 'phone', 310, 545, 'IP-Phone|Voice VLAN 20'], ['h3', 'ap', 580, 545, 'AP-T3|VLAN 30'], ['h4', 'laptop', 790, 550, 'LT-KD|VLAN 40'],
-  ], [['net', 'f1', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'],
+  ], [['net', 'f1', FO], ['net', 'f2', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'],
     ['c1', 'c2', { label: 'Po1', width: 4 }], ['c2', 'wlc'], ['c1', 'd1', FO], ['c1', 'd2', FO], ['c2', 'd1', FO], ['c2', 'd2', FO], ['d1', 'd2', { label: 'Po2', width: 4 }],
     ['d1', 'a1'], ['d1', 'a2'], ['d2', 'a3'], ['d2', 'a4'], ['d2', 'a1', { dash: 'dash' }], ['d2', 'a2', { dash: 'dash' }], ['d1', 'a3', { dash: 'dash' }], ['d1', 'a4', { dash: 'dash' }],
     ['a1', 'h1'], ['a2', 'h2'], ['a3', 'h3'], ['a4', 'h4']]),
@@ -1140,34 +1170,41 @@ TEMPLATES.push(
   }) },
   { id: 'ccna-stp', group: 'CCNA', vi: 'CCNA · STP root election', en: 'CCNA · STP root election', build: T((d) => {
     const s=[addShape(d,'switch',320,60,{label:'SW1 · ROOT',sub:'Priority 4096'}),addShape(d,'switch',100,320,{label:'SW2'}),addShape(d,'switch',540,320,{label:'SW3'})];
-    link(d,s[0],s[1],{label:'Forwarding'}); link(d,s[0],s[2],{label:'Forwarding'}); link(d,s[1],s[2],{dash:'dash',label:'Blocked'});
+    link(d,s[0],s[1],{label:'Forwarding'}); link(d,s[0],s[2],{label:'Forwarding'}); link(d,s[1],s[2],{dash:'dash',label:'SW3 chặn (Blocking)'});
     link(d,s[1],addShape(d,'pc',80,440,{label:'Host'}));
   }) },
   { id: 'ccna-etherchannel', group: 'CCNA', vi: 'CCNA · EtherChannel', en: 'CCNA · EtherChannel', build: T((d) => {
     const a=addShape(d,'switch',130,170,{label:'SW1'}), b=addShape(d,'switch',530,170,{label:'SW2'});
-    link(d,a,b,{label:'Po1 · gộp 4 cổng',width:4});
-    link(d,a,addShape(d,'server',100,360)); link(d,b,addShape(d,'server',560,360));
+    link(d,a,b,{label:'Po1 · LACP, gộp 4 cổng',width:4,la:'Fa0/1–4',lb:'Fa0/1–4'});
+    link(d,a,addShape(d,'server',100,360),{la:'Fa0/5'}); link(d,b,addShape(d,'server',560,360),{la:'Fa0/5'});
   }) },
   { id: 'ccna-hsrp', group: 'CCNA', vi: 'CCNA · HSRP failover', en: 'CCNA · HSRP failover', build: T((d) => {
-    const a=addShape(d,'router',150,80,{label:'R1 · Active',sub:'Priority 110'}), b=addShape(d,'router',500,80,{label:'R2 · Standby'}), sw=addShape(d,'switch',330,250,{label:'SW-ACCESS'});
-    link(d,a,b,{label:'HSRP · VIP 10.1.1.1'}); link(d,a,sw); link(d,b,sw); link(d,sw,addShape(d,'pc',330,390,{label:'Default GW: VIP'}));
+    const net=addShape(d,'cloud',310,0,{label:'INTERNET / WAN'}), a=addShape(d,'router',120,130,{label:'R1 · Active',sub:'10.1.1.2 · priority 110'}), b=addShape(d,'router',540,130,{label:'R2 · Standby',sub:'10.1.1.3 · priority 100'}), sw=addShape(d,'switch',330,300,{label:'SW-ACCESS',sub:'VLAN 10 · 10.1.1.0/24'});
+    addShape(d,'round',260,150,{label:'HSRP group 10\nVIP 10.1.1.1',w:210,h:50,fill:'#e9f7ef',stroke:GREEN,dash:'dash'});
+    link(d,net,a); link(d,net,b,{dash:'dash'}); link(d,a,sw,{label:'Hello 3 giây'}); link(d,b,sw,{label:'Hello 3 giây'}); link(d,sw,addShape(d,'pc',336,430,{label:'PC1 · 10.1.1.10',sub:'Gateway 10.1.1.1 (VIP)'}));
+    addShape(d,'note',560,400,{label:'Hello đi qua switch LAN, không cần dây R1–R2\nR1 chết: sau 10 giây R2 nhận VIP và MAC ảo\nPC không phải đổi gateway',w:310,h:70});
   }) },
   { id: 'ccna-nat', group: 'CCNA', vi: 'CCNA · NAT ra Internet', en: 'CCNA · NAT to Internet', build: T((d) => {
-    const pc=addShape(d,'pc',70,210,{label:'LAN · 10.0.0.10'}), sw=addShape(d,'switch',250,210), r=addShape(d,'router',440,210,{label:'R1 · NAT/PAT'}), fw=addShape(d,'firewall',620,210), net=addShape(d,'cloud',800,190,{label:'INTERNET'});
-    link(d,pc,sw); link(d,sw,r,{la:'Fa0/1',lb:'G0/0'}); link(d,r,fw,{label:'Inside → Outside'}); link(d,fw,net,{cable:'fiber',label:'Public IP'});
+    const pc=addShape(d,'pc',60,60,{label:'PC1 · 10.0.0.10'}), pc2=addShape(d,'pc',60,260,{label:'PC2 · 10.0.0.11'}), sw=addShape(d,'switch',230,160,{label:'SW1'}), r=addShape(d,'router',450,156,{label:'R1 · NAT/PAT',sub:'G0/1: 203.0.113.2'}), net=addShape(d,'cloud',720,150,{label:'INTERNET'});
+    link(d,pc,sw); link(d,pc2,sw); link(d,sw,r,{lb:'Gi0/0',label:'ip nat inside'}); link(d,r,net,{cable:'fiber',la:'Gi0/1',label:'ip nat outside'});
+    addShape(d,'table',400,290,{label:'Inside local → Inside global\n10.0.0.10:1025 → 203.0.113.2:1025\n10.0.0.11:1025 → 203.0.113.2:1026',w:360,h:90});
   }) },
   G(GA, 'web-three-tier', 'Web · 3 tầng', 'Web · Three tier', [
     zone('zw', 410, 30, 150, 440, 'Tầng web'), zone('za', 580, 30, 150, 440, 'Tầng ứng dụng', ORANGE), zone('zd', 750, 30, 180, 440, 'Tầng dữ liệu', GREEN),
     ['u', 'browser', 20, 220, 'Người dùng'], ['fw', 'firewall', 150, 220, 'FW|Chỉ mở 443'], ['lb', 'loadBalancer', 280, 220, 'LB|HTTPS, kiểm tra sức khoẻ'],
     ['w1', 'webServer', 450, 110, 'WEB-1'], ['w2', 'webServer', 450, 330, 'WEB-2'], ['a1', 'backend', 620, 110, 'APP-1'], ['a2', 'backend', 620, 330, 'APP-2'],
     ['db', 'sqlDatabase', 805, 110, 'DB chính|Đọc và ghi'], ['rp', 'sqlDatabase', 805, 330, 'DB bản sao|Chỉ đọc'],
-  ], [['u', 'fw'], ['fw', 'lb'], ['lb', 'w1'], ['lb', 'w2'], ['w1', 'a1'], ['w2', 'a2'], ['a1', 'db'], ['a2', 'db'], ['a2', 'rp', { dash: 'dash', label: 'Đọc' }], ['db', 'rp', { dash: 'dot', label: 'Sao chép' }]]),
+  ], [['u', 'fw'], ['fw', 'lb'], ['lb', 'w1'], ['lb', 'w2'], ['w1', 'a1'], ['w2', 'a2'], ['w1', 'a2', { dash: 'dash' }], ['w2', 'a1', { dash: 'dash' }], ['a1', 'db'], ['a2', 'db'], ['a2', 'rp', { dash: 'dash', label: 'Đọc' }], ['db', 'rp', { dash: 'dot', label: 'Sao chép' }]]),
+  // Leaf đi theo cặp trong mỗi tủ; máy chủ và firewall nối cả hai leaf nên mất một leaf vẫn chạy.
   G(GD, 'dc-spine-leaf', 'Data center · Spine–leaf', 'Data center · Spine–leaf', [
-    ['s1', 'l3switch', 250, 30, 'SPINE-1'], ['s2', 'l3switch', 500, 30, 'SPINE-2'],
-    ['l1', 'switch', 60, 210, 'LEAF-1'], ['l2', 'switch', 250, 210, 'LEAF-2'], ['l3', 'switch', 440, 210, 'LEAF-3'], ['bl', 'switch', 660, 210, 'BORDER-LEAF|Cửa ra ngoài fabric'],
-    ['h1', 'server', 60, 390, 'HOST-1'], ['h2', 'server', 345, 390, 'HOST-2|Hai card, hai leaf'], ['fw', 'firewall', 660, 390, 'FW|Lưu lượng vào ra'], ['net', 'cloud', 800, 380, 'WAN / INTERNET'],
-  ], [['s1', 'l1', FO], ['s1', 'l2', FO], ['s1', 'l3', FO], ['s1', 'bl', FO], ['s2', 'l1', FO], ['s2', 'l2', FO], ['s2', 'l3', FO], ['s2', 'bl', FO],
-    ['l1', 'h1'], ['l2', 'h2'], ['l3', 'h2'], ['bl', 'fw'], ['fw', 'net', FO]]),
+    plan(1100, 30, ['Mỗi leaf nối mọi spine; spine không nối spine, leaf chỉ nối leaf cùng cặp', 'Underlay: eBGP hoặc OSPF · Overlay: VXLAN EVPN', 'ECMP: cả hai spine cùng chuyển lưu lượng', 'Cặp leaf chạy vPC / MLAG, máy chủ bó 2 card bằng LACP', 'Thêm tủ: thêm cặp leaf · Thiếu băng thông: thêm spine']),
+    zone('z1', 20, 190, 330, 330, 'TỦ 1', GRAY), zone('z2', 370, 190, 330, 330, 'TỦ 2', GRAY), zone('z3', 720, 190, 330, 330, 'TỦ BIÊN', ORANGE),
+    ['s1', 'l3switch', 320, 0, 'SPINE-1'], ['s2', 'l3switch', 690, 0, 'SPINE-2'],
+    ['l1', 'l3switch', 50, 240, 'LEAF-1'], ['l2', 'l3switch', 260, 240, 'LEAF-2'], ['l3', 'l3switch', 400, 240, 'LEAF-3'], ['l4', 'l3switch', 610, 240, 'LEAF-4'], ['b1', 'l3switch', 750, 240, 'BORDER-1'], ['b2', 'l3switch', 960, 240, 'BORDER-2'],
+    ['h1', 'server', 160, 420, 'ESXi-01|2 card, LACP'], ['h2', 'server', 510, 420, 'ESXi-02|2 card, LACP'], ['fw', 'firewall', 853, 420, 'FW|Cặp HA'], ['net', 'cloud', 1110, 410, 'WAN / INTERNET'],
+  ], [...['s1', 's2'].flatMap((s) => ['l1', 'l2', 'l3', 'l4', 'b1', 'b2'].map((l) => [s, l, FO])),
+    ['l1', 'l2', { label: 'vPC', width: 4 }], ['l3', 'l4', { label: 'vPC', width: 4 }], ['b1', 'b2', { label: 'vPC', width: 4 }],
+    ['l1', 'h1'], ['l2', 'h1'], ['l3', 'h2'], ['l4', 'h2'], ['b1', 'fw'], ['b2', 'fw'], ['fw', 'net', FO]]),
   G(GE, 'sdwan', 'SD-WAN · nhiều chi nhánh', 'SD-WAN · Branches', [
     plan(960, 130, ['Hai loại đường: mpls và biz-internet (4G dự phòng)', 'Mỗi edge dựng tunnel IPsec tới mọi edge khác', 'Controller đẩy chính sách, không chuyển dữ liệu', 'Thoại, ERP: đi MPLS; đổi đường khi trễ > 150 ms', 'Web, cập nhật: đi thẳng Internet tại chi nhánh', 'HQ 10.0.0.0/16 · CN1 10.1.0.0/24', 'CN2 10.2.0.0/24 · CN3 10.3.0.0/24']),
     zone('z', 20, 150, 250, 350, 'TRỤ SỞ / DC'),
@@ -1176,7 +1213,7 @@ TEMPLATES.push(
     ['mpls', 'mplsCloud', 370, 180, 'MPLS|Đường chất lượng cao'], ['inet', 'cloud', 450, 370, 'INTERNET|Băng rộng, 4G'],
     ['b1', 'sdwanEdge', 660, 130, 'EDGE-CN1'], ['b2', 'sdwanEdge', 660, 275, 'EDGE-CN2'], ['b3', 'sdwanEdge', 660, 420, 'EDGE-CN3|Chỉ Internet + 4G'],
     ['s1', 'switch', 820, 130, 'SW-CN1'], ['s2', 'switch', 820, 275, 'SW-CN2'], ['s3', 'switch', 820, 420, 'SW-CN3'],
-  ], [['core', 'e1'], ['core', 'e2'], ['e1', 'mpls', FO], ['e2', 'inet', VPN],
+  ], [['core', 'e1'], ['core', 'e2'], ['e1', 'mpls', FO], ['e2', 'inet', VPN], ['e2', 'mpls', FO], ['e1', 'inet', VPN],
     ['mpls', 'b1', FO], ['mpls', 'b2', FO], ['inet', 'b1', VPN], ['inet', 'b2', VPN], ['inet', 'b3', VPN],
     ['b1', 's1'], ['b2', 's2'], ['b3', 's3'], ['ctl', 'inet', { dash: 'dot', label: 'Kênh điều khiển' }]]),
   { id: 'cicd', group: 'Ứng dụng & DevOps', vi: 'CI/CD · build đến deploy', en: 'CI/CD · Build to deploy', build: T((d) => {
@@ -1191,16 +1228,21 @@ TEMPLATES.push(
   ], [['u', 'ing'], ['ing', 'svc'], ['svc', 'p1'], ['svc', 'p2'], ['svc', 'p3'], ['dep', 'p1', { dash: 'dot', label: 'quản lý' }],
     ['p1', 'n1', { dash: 'dot', label: 'chạy trên' }], ['p2', 'n2', { dash: 'dot' }], ['p3', 'n2', { dash: 'dot' }], ['p3', 'v']]),
   G(GD, 'dr-site', 'Site dự phòng · DR', 'Disaster recovery site', [
-    ['pri', 'datacenter', 30, 250, { w: 360, h: 280, label: 'DC chính · đang chạy' }], ['dr', 'datacenter', 560, 250, { w: 360, h: 280, label: 'Site DR · chờ sẵn' }],
-    ['u', 'user', 440, 0, 'Người dùng'], ['dns', 'dnsServer', 440, 110, 'GSLB / DNS|Chuyển hướng khi sự cố'],
-    ['a', 'serverCluster', 80, 310, 'APP-Chính'], ['d1', 'database', 270, 310, 'DB-Chính'], ['k1', 'backupServer', 175, 435, 'BACKUP-Chính'],
-    ['b', 'serverCluster', 800, 310, 'APP-DR'], ['d2', 'database', 610, 310, 'DB-DR'], ['k2', 'backupServer', 705, 435, 'BACKUP-DR'],
-  ], [['u', 'dns'], ['dns', 'a', 'Bình thường'], ['dns', 'b', { dash: 'dash', label: 'Khi chuyển site' }], ['a', 'd1'], ['b', 'd2'],
-    ['d1', 'd2', { ...FO, label: 'Sao chép liên tục' }], ['d1', 'k1'], ['k1', 'k2', { dash: 'dash', label: 'Bản sao lưu ngoài site' }]]),
-  { id: 'home-network', group: 'Doanh nghiệp & văn phòng', vi: 'Mạng gia đình / SOHO', en: 'Home / SOHO network', build: T((d) => {
-    const net=addShape(d,'cloud',40,160,{label:'ISP'}), modem=addShape(d,'modem',210,160), wifi=addShape(d,'homeRouter',380,160), pc=addShape(d,'laptop',580,70), phone=addShape(d,'mobile',580,250), cam=addShape(d,'camera',740,160);
-    link(d,net,modem);link(d,modem,wifi);link(d,wifi,pc,{cable:'wifi'});link(d,wifi,phone,{cable:'wifi'});link(d,wifi,cam,{cable:'wifi'});
-  }) },
+    plan(960, 60, ['Bình thường: DNS trả về IP của DC chính', 'DC chính chết: kiểm tra sức khoẻ thất bại, DNS trả về IP Site DR', 'TTL bản ghi DNS để thấp (60 giây) cho máy khách đổi nhanh', 'Sao chép bất đồng bộ: RPO vài phút', 'Bật dịch vụ ở DR theo kịch bản viết sẵn: RTO 1–4 giờ', 'Diễn tập chuyển site ít nhất mỗi năm một lần']),
+    ['pri', 'datacenter', 20, 250, { w: 420, h: 290, label: 'DC chính · đang chạy' }], ['dr', 'datacenter', 520, 250, { w: 420, h: 290, label: 'Site DR · chờ sẵn' }],
+    ['u', 'user', 240, 20, 'Người dùng'], ['dns', 'dnsServer', 700, 20, 'DNS / GSLB|Kiểm tra sức khoẻ 2 site'], ['net', 'cloud', 435, 110, 'INTERNET'],
+    ['f1', 'firewall', 350, 300, 'FW-Chính'], ['a', 'serverCluster', 200, 300, 'APP-Chính'], ['d1', 'database', 350, 430, 'DB-Chính'], ['k1', 'backupServer', 60, 430, 'BACKUP-Chính'],
+    ['f2', 'firewall', 560, 300, 'FW-DR'], ['b', 'serverCluster', 710, 300, 'APP-DR'], ['d2', 'database', 560, 430, 'DB-DR'], ['k2', 'backupServer', 850, 430, 'BACKUP-DR'],
+  ], [['u', 'dns', { dash: 'dot', label: '1. Hỏi địa chỉ' }], ['u', 'net', '2. Truy cập'], ['net', 'f1', FO], ['net', 'f2', { ...FO, dash: 'dash' }], ['f1', 'a'], ['f2', 'b'], ['a', 'd1'], ['b', 'd2'],
+    ['d1', 'd2', { ...FO, label: 'Sao chép' }], ['a', 'k1'], ['b', 'k2', { dash: 'dash' }]]),
+  // Modem quang của nhà mạng thường kiêm router; ở đây tách riêng để thấy từng vai trò.
+  G(GE, 'home-network', 'Mạng gia đình', 'Home network', [
+    plan(960, 60, ['Một dải mạng: 192.168.1.0/24, gateway 192.168.1.1', 'Router Wi-Fi làm NAT, DHCP, tường lửa cơ bản', 'ONT để chế độ bridge, tránh NAT hai lần', 'TV, PC, máy chơi game: cắm dây cho ổn định', 'Camera, thiết bị thông minh: SSID khách hoặc SSID riêng', 'Đổi mật khẩu quản trị, tắt quản trị từ Internet']),
+    zone('z', 170, 20, 760, 480, 'TRONG NHÀ · 192.168.1.0/24'),
+    ['net', 'cloud', 20, 220, 'NHÀ MẠNG|FTTH'], ['ont', 'ont', 220, 230, 'ONT|Quang → Ethernet, bridge'], ['r', 'homeRouter', 440, 230, 'ROUTER WI-FI|NAT, DHCP, 4 cổng LAN'],
+    ['tv', 'television', 340, 70, 'TV|Cắm dây'], ['pc', 'pc', 530, 70, 'PC|Cắm dây'], ['nas', 'nas', 440, 400, 'NAS|Ảnh, sao lưu'],
+    ['lt', 'laptop', 720, 80, 'Laptop|5 GHz'], ['m', 'mobile', 790, 220, 'Điện thoại|5 GHz'], ['cam', 'camera', 720, 380, 'Camera|2.4 GHz'],
+  ], [['net', 'ont', FO], ['ont', 'r', { lb: 'WAN' }], ['r', 'tv', { la: 'LAN1' }], ['r', 'pc', { la: 'LAN2' }], ['r', 'nas', { la: 'LAN3' }], ['r', 'lt', WIFI], ['r', 'm', WIFI], ['r', 'cam', WIFI]]),
 );
 TEMPLATES.push(
   G(GC, 'ccna-static', 'CCNA · Static route & floating', 'CCNA · Static & floating route', [
@@ -1214,7 +1256,7 @@ TEMPLATES.push(
   ], [['p1', 'sw', { mode: 'access', vlans: '10', label: 'VLAN 10' }], ['p2', 'sw', { mode: 'access', vlans: '20', label: 'VLAN 20' }], ['sw', 'l3', { mode: 'trunk', vlans: '10,20', label: 'trunk' }], ['l3', 'd', 'Unicast tới server']]),
   G(GC, 'ccna-dns', 'CCNA · DNS phân giải tên', 'CCNA · DNS resolution', [
     ['c', 'pc', 50, 210, 'CLIENT|Hỏi www.vd.vn'], ['r', 'dnsServer', 270, 90, 'DNS nội bộ|Resolver'], ['gw', 'router', 270, 330, 'GW'], ['net', 'cloud', 470, 200, 'INTERNET'], ['a', 'dnsServer', 720, 80, 'DNS vd.vn|Bản ghi A, MX'], ['w', 'webServer', 720, 330, 'www.vd.vn|203.0.113.10'],
-  ], [['c', 'r', '1. Hỏi tên'], ['r', 'net', '2. Tra tiếp'], ['net', 'a', '3. Bản ghi A'], ['c', 'gw', '4. Kết nối theo IP'], ['gw', 'net'], ['net', 'w']]),
+  ], [['c', 'r', { dash: 'dot', label: '1. Hỏi tên' }], ['r', 'net', { dash: 'dot', label: '2. Tra tiếp' }], ['net', 'a', { dash: 'dot', label: '3. Bản ghi A' }], ['c', 'gw', '4. Kết nối theo IP'], ['gw', 'net'], ['net', 'w']]),
   G(GC, 'ccna-ipv6', 'CCNA · IPv6 dual-stack', 'CCNA · IPv6 dual stack', [
     ['p1', 'pc', 40, 200, 'PC1|2001:db8:1::10'], ['r1', 'router', 240, 200, 'R1|Dual-stack'], ['r2', 'router', 540, 200, 'R2|Dual-stack'], ['p2', 'server', 760, 190, 'SRV|2001:db8:2::10'], ['n', 'note', 240, 340, { label: 'SLAAC: tiền tố /64 từ RA\nOSPFv3 chạy trên link-local', w: 340, h: 70 }],
   ], [['p1', 'r1', 'SLAAC'], ['r1', 'r2', '2001:db8:12::/64 · OSPFv3'], ['r2', 'p2']]),
@@ -1236,10 +1278,30 @@ TEMPLATES.push(
     ['r', 'router', 60, 60, 'R1'], ['s1', 'l3switch', 60, 225, 'SW-CORE'], ['s2', 'switch', 60, 390, 'SW-ACC'], ['m', 'switch', 580, 225, 'SW-MGMT|Cổng quản trị riêng'],
     ['j', 'bastion', 390, 70, 'JUMP|SSH vào thiết bị'], ['n', 'monitor', 580, 70, 'NMS|SNMPv3'], ['l', 'logging', 770, 70, 'SYSLOG|UDP 514'], ['t', 'server', 390, 380, 'NTP|UDP 123'], ['a', 'server', 580, 380, 'TACACS+|TCP 49'], ['f', 'backupServer', 770, 380, 'TFTP/SCP|Sao lưu cấu hình'],
   ], [['r', 's1'], ['s1', 's2'], ['r', 'm'], ['s1', 'm'], ['s2', 'm'], ['m', 'j'], ['m', 'n'], ['m', 'l'], ['m', 't'], ['m', 'a'], ['m', 'f']]),
-  G(GE, 'ent-small', 'Công ty nhỏ · một văn phòng', 'Small office', [
-    plan(960, 60, ['VLAN 10 · Nhân viên · 192.168.10.0/24', 'VLAN 20 · Máy chủ, NAS · 192.168.20.0/24', 'VLAN 30 · Wi-Fi khách · 192.168.30.0/24', 'FW làm gateway, DHCP và NAT', 'NAS sao lưu ra cloud mỗi đêm']),
-    ['net', 'cloud', 40, 60, 'INTERNET'], ['fw', 'firewall', 240, 70, 'FW|NAT, lọc truy cập'], ['sw', 'switch', 430, 70, 'SW1|VLAN 10, 20, 30'], ['ap', 'ap', 680, 70, 'AP|Nhân viên + khách'], ['pc', 'pc', 180, 280, 'PC-KT'], ['lt', 'laptop', 330, 290, 'LT-KD'], ['prn', 'printer', 480, 280, 'PRN'], ['nas', 'nas', 620, 280, 'NAS|Dữ liệu chung'], ['m', 'mobile', 800, 280, 'Mobile'],
-  ], [['net', 'fw', FO], ['fw', 'sw', 'trunk'], ['sw', 'ap'], ['sw', 'pc'], ['sw', 'lt'], ['sw', 'prn'], ['sw', 'nas'], ['ap', 'm', WIFI]]),
+  // Quán cà phê, cửa hàng nhỏ: máy tính tiền và Wi-Fi khách phải tách nhau.
+  G(GE, 'ent-small', 'Quán cà phê · cửa hàng nhỏ', 'Coffee shop · small store', [
+    plan(960, 60, ['VLAN 10 · POS, máy in bill · 192.168.10.0/24', 'VLAN 20 · Nhân viên · 192.168.20.0/24', 'VLAN 30 · Wi-Fi khách · 192.168.30.0/23', 'VLAN 60 · Camera · 192.168.60.0/24', 'Khách chỉ ra Internet, giới hạn băng thông, cách ly máy với nhau', 'POS không chung VLAN với khách', 'Hết cáp quang: tự chuyển sang 4G để vẫn thu tiền được']),
+    ['net', 'cloud', 60, 0, 'INTERNET|FTTH + 4G dự phòng'], ['ont', 'ont', 260, 10, 'ONT|Của nhà mạng'], ['fw', 'firewall', 450, 10, 'ROUTER / FW|NAT, DHCP, chia VLAN'], ['sw', 'switch', 446, 170, 'SW-POE|8–16 cổng, cấp nguồn AP và camera'],
+    ['pos', 'posTerminal', 60, 330, 'POS|VLAN 10'], ['prn', 'printer', 200, 330, 'Máy in bill|VLAN 10'], ['ap1', 'ap', 350, 330, 'AP-TRONG|2 SSID'], ['ap2', 'ap', 520, 330, 'AP-SAN|2 SSID'], ['cam', 'camera', 670, 330, 'CAM|VLAN 60'], ['nvr', 'nvr', 810, 330, 'NVR|Lưu 15 ngày'],
+    ['st', 'tablet', 350, 470, 'Order|VLAN 20'], ['m', 'mobile', 520, 470, 'Khách|VLAN 30'],
+  ], [['net', 'ont', FO], ['ont', 'fw', { lb: 'WAN' }], ['fw', 'sw', { la: 'LAN', mode: 'trunk', label: 'trunk' }], ['sw', 'pos'], ['sw', 'prn'], ['sw', 'ap1'], ['sw', 'ap2'], ['sw', 'cam'], ['sw', 'nvr'], ['ap1', 'st', WIFI], ['ap2', 'm', WIFI]]),
+  // Công ty khoảng 200 người: hai nhà mạng, firewall HA, core gộp stack, mỗi tầng một access switch.
+  G(GE, 'ent-medium', 'Công ty 200 người · 3 tầng', 'Mid-size company · 200 users', [
+    plan(1100, 30, ['VLAN 10 · Quản trị thiết bị · 10.20.10.0/24', 'VLAN 21, 22, 23 · Nhân viên tầng 1–3 · 10.20.2N.0/24', 'VLAN 30 · Thoại · 10.20.30.0/24', 'VLAN 40 · Máy chủ · 10.20.40.0/24', 'VLAN 50 · DMZ · 10.20.50.0/27, gateway trên firewall', 'VLAN 60 · Wi-Fi nhân viên · 10.20.60.0/23', 'VLAN 70 · Wi-Fi khách · 10.20.70.0/23, chỉ ra Internet', 'VLAN 80 · Camera, máy in · 10.20.80.0/24', 'Gateway các VLAN nội bộ đặt trên core stack', 'Mỗi access switch 2 uplink quang gộp LACP về 2 core', 'Hai ISP: một đường chính, một dự phòng, theo dõi bằng SLA']),
+    ['i1', 'isp', 330, -140, 'ISP-A|Đường chính'], ['i2', 'isp', 640, -140, 'ISP-B|Dự phòng'], ['wsw', 'switch', 480, -40, 'SW-WAN|Chia 2 ISP cho 2 firewall'],
+    ['f1', 'firewall', 330, 90, 'FW1|Active'], ['f2', 'firewall', 650, 90, 'FW2|Standby'],
+    zone('zd', 20, 40, 220, 190, 'DMZ · VLAN 50', ORANGE), ['sd', 'switch', 160, 95, 'SW-DMZ'], ['web', 'webServer', 45, 95, 'WEB|Reverse proxy'],
+    ['c1', 'l3switch', 320, 240, 'CORE1'], ['c2', 'l3switch', 640, 240, 'CORE2'],
+    zone('zs', 800, 40, 270, 330, 'PHÒNG MÁY CHỦ · VLAN 40', GREEN), ['ss', 'switch', 820, 240, 'SW-SERVER'], ['ad', 'server', 850, 80, 'AD|DNS, DHCP'], ['vm', 'virtualMachine', 980, 80, 'VM-HOST|ERP, file'], ['nas', 'nas', 980, 240, 'BACKUP|NAS + bản ngoài site'],
+    zone('t1', 20, 390, 330, 280, 'TẦNG 1', GRAY), zone('t2', 370, 390, 330, 280, 'TẦNG 2', GRAY), zone('t3', 720, 390, 350, 280, 'TẦNG 3', GRAY),
+    ['a1', 'switch', 150, 430, 'SW-T1|48 cổng PoE'], ['a2', 'switch', 500, 430, 'SW-T2|48 cổng PoE'], ['a3', 'switch', 860, 430, 'SW-T3|48 cổng PoE'],
+    ['p1', 'pc', 40, 570, 'PC-T1|VLAN 21'], ['w1', 'ap', 155, 570, 'AP-T1'], ['cam', 'camera', 265, 570, 'CAM|VLAN 80'],
+    ['h2', 'phone', 390, 570, 'IP-Phone|VLAN 30'], ['w2', 'ap', 505, 570, 'AP-T2'], ['prn', 'printer', 615, 570, 'PRN|VLAN 80'],
+    ['p3', 'laptop', 740, 575, 'LT-T3|VLAN 23'], ['w3', 'ap', 865, 570, 'AP-T3'], ['m', 'mobile', 990, 570, 'Khách|VLAN 70'],
+  ], [['i1', 'wsw', FO], ['i2', 'wsw', FO], ['wsw', 'f1'], ['wsw', 'f2'], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'sd'], ['sd', 'web'], ['f1', 'c1'], ['f2', 'c2'], ['c1', 'c2', { label: 'Stack', width: 4 }],
+    ['c2', 'ss', FO], ['ss', 'ad'], ['ss', 'vm'], ['ss', 'nas'],
+    ['c1', 'a1', FO], ['c1', 'a2', FO], ['c2', 'a3', FO], ['c2', 'a1', { ...FO, dash: 'dash' }], ['c2', 'a2', { ...FO, dash: 'dash' }], ['c1', 'a3', { ...FO, dash: 'dash' }],
+    ['a1', 'p1'], ['a1', 'w1'], ['a1', 'cam'], ['a2', 'h2'], ['a2', 'w2'], ['a2', 'prn'], ['a3', 'p3'], ['a3', 'w3'], ['w3', 'm', WIFI]]),
   G(GE, 'ent-dual-isp', 'Hai đường Internet · dự phòng', 'Dual ISP edge', [
     plan(960, 150, ['Dải IP công khai riêng /24, AS riêng', 'eBGP với cả hai ISP, quảng bá cùng dải IP', 'Ra: ưu tiên ISP-A bằng local-preference', 'Vào: kéo dài AS-path trên ISP-B', 'FW chạy Active/Standby, đồng bộ phiên', 'Mất một ISP hoặc một thiết bị: không gián đoạn']),
     ['i1', 'isp', 220, 20, 'ISP-A'], ['i2', 'isp', 620, 20, 'ISP-B'], ['r1', 'router', 220, 150, 'R-EDGE1|eBGP với ISP-A'], ['r2', 'router', 620, 150, 'R-EDGE2|eBGP với ISP-B'],
@@ -1255,33 +1317,35 @@ TEMPLATES.push(
   ], [['srv', 'core'], ['core', 'r'], ['r', 'm', FO], ['r', 'n', VPN], ['m', 'b1', FO], ['m', 'b2', FO], ['m', 'b3', FO], ['n', 'b1', VPN], ['n', 'b2', VPN], ['n', 'b3', VPN], ['b1', 's1'], ['b2', 's2'], ['b3', 's3']]),
   G(GE, 'ent-school', 'Trường học', 'School', [
     plan(960, 10, ['VLAN 10 · Phòng máy · 10.20.10.0/24', 'VLAN 20 · Giáo viên · 10.20.20.0/24', 'VLAN 30 · Wi-Fi giáo viên · 10.20.30.0/24', 'VLAN 40 · Wi-Fi học sinh · 10.20.40.0/22', 'VLAN 50 · Văn phòng · 10.20.50.0/24', 'VLAN 60 · Camera · 10.20.60.0/24', 'VLAN 99 · Quản trị · 10.20.99.0/24', 'Học sinh: chỉ ra Internet, lọc nội dung,', 'không vào được VLAN giáo viên và máy chủ']),
-    ['net', 'cloud', 100, 5, 'INTERNET|Cáp quang 500 Mb'], ['f1', 'firewall', 305, 10, 'FW1|Active · lọc nội dung'], ['f2', 'firewall', 505, 10, 'FW2|Standby'], ['c1', 'l3switch', 300, 150, 'CORE1'], ['c2', 'l3switch', 500, 150, 'CORE2'], ['sv', 'server', 820, 140, 'SRV|LMS, AD, DHCP, DNS'],
+    ['net', 'cloud', 393, -135, 'INTERNET|2 đường cáp quang'], ['f1', 'firewall', 305, 10, 'FW1|Active · lọc nội dung'], ['f2', 'firewall', 505, 10, 'FW2|Standby'], ['c1', 'l3switch', 300, 150, 'CORE1'], ['c2', 'l3switch', 500, 150, 'CORE2'], ['sv', 'server', 820, 140, 'SRV|LMS, AD, DHCP, DNS'],
     ['s1', 'switch', 50, 290, 'SW-LAB|VLAN 10'], ['s2', 'switch', 240, 290, 'SW-GV|VLAN 20'], ['s3', 'switch', 430, 290, 'SW-WIFI|VLAN 30, 40'], ['s4', 'switch', 680, 290, 'SW-VP|VLAN 50, 60'],
     ['p1', 'pc', 55, 430, 'PC-LAB|40 máy'], ['p2', 'laptop', 245, 435, 'LT-GV'], ['a', 'ap', 440, 430, 'AP-LOP|SSID GV + HS'], ['m', 'tablet', 560, 430, 'Học sinh|VLAN 40'], ['pv', 'pc', 680, 430, 'PC-VP'], ['cam', 'camera', 810, 430, 'CAM-SAN|VLAN 60'],
-  ], [['net', 'f1', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'], ['c1', 'c2', { label: 'Stack', width: 4 }], ['c2', 'sv'],
+  ], [['net', 'f1', FO], ['net', 'f2', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'], ['c1', 'c2', { label: 'Stack', width: 4 }], ['c2', 'sv'],
     ['c1', 's1'], ['c1', 's2'], ['c2', 's3'], ['c2', 's4'], ['c2', 's1', { dash: 'dash' }], ['c2', 's2', { dash: 'dash' }], ['c1', 's3', { dash: 'dash' }], ['c1', 's4', { dash: 'dash' }],
     ['s1', 'p1'], ['s2', 'p2'], ['s3', 'a'], ['a', 'm', WIFI], ['s4', 'pv'], ['s4', 'cam']]),
   G(GE, 'ent-hospital', 'Bệnh viện · tách mạng y tế', 'Hospital · segmented network', [
     plan(960, 10, ['VLAN 10 · Nhân viên · 10.30.10.0/23', 'VLAN 20 · Thiết bị y tế · 10.30.20.0/24', 'VLAN 30 · Máy chủ HIS, PACS · 10.30.30.0/24', 'VLAN 40 · Wi-Fi bác sĩ · 10.30.40.0/24', 'VLAN 50 · Wi-Fi bệnh nhân · 10.30.50.0/22', 'VLAN 99 · Quản trị · 10.30.99.0/24', 'Thiết bị y tế chỉ nói chuyện với HIS, PACS', 'Bệnh nhân: chỉ ra Internet', 'Mọi lưu lượng giữa các vùng đi qua firewall']),
-    ['net', 'cloud', 110, 5, 'INTERNET|2 nhà mạng'], ['f1', 'firewall', 330, 10, 'FW1|Active'], ['f2', 'firewall', 530, 10, 'FW2|Standby'], ['c1', 'l3switch', 325, 150, 'CORE1'], ['c2', 'l3switch', 525, 150, 'CORE2'],
+    ['net', 'cloud', 418, -135, 'INTERNET|2 nhà mạng'], ['f1', 'firewall', 330, 10, 'FW1|Active'], ['f2', 'firewall', 530, 10, 'FW2|Standby'], ['c1', 'l3switch', 325, 150, 'CORE1'], ['c2', 'l3switch', 525, 150, 'CORE2'],
     ['s1', 'switch', 40, 290, 'SW-KHOA|VLAN 10'], ['s2', 'switch', 230, 290, 'SW-YTE|VLAN 20'], ['s3', 'switch', 420, 290, 'SW-DC|VLAN 30'], ['s4', 'switch', 620, 290, 'SW-WIFI|VLAN 40, 50'], ['a', 'ap', 810, 290, 'AP-KHOA|SSID bác sĩ + bệnh nhân'],
     ['p', 'pc', 45, 430, 'Máy trạm|Nhập bệnh án'], ['i', 'iot', 235, 430, 'Máy xét nghiệm'], ['h', 'database', 380, 430, 'HIS|Hồ sơ bệnh án'], ['x', 'nas', 490, 430, 'PACS|Ảnh chụp'], ['ph', 'phone', 630, 430, 'Điện thoại trực'], ['t', 'tablet', 810, 430, 'Máy bảng|VLAN 40'],
-  ], [['net', 'f1', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'], ['c1', 'c2', { label: 'Stack', width: 4 }],
+  ], [['net', 'f1', FO], ['net', 'f2', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'], ['c1', 'c2', { label: 'Stack', width: 4 }],
     ['c1', 's1'], ['c1', 's2'], ['c2', 's3'], ['c2', 's4'], ['c2', 's1', { dash: 'dash' }], ['c2', 's2', { dash: 'dash' }], ['c1', 's3', { dash: 'dash' }], ['c1', 's4', { dash: 'dash' }],
     ['s4', 'a'], ['s1', 'p'], ['s2', 'i'], ['s3', 'h'], ['s3', 'x'], ['s4', 'ph'], ['a', 't', WIFI]]),
   G(GE, 'ent-hotel', 'Khách sạn · khách, IPTV, tổng đài', 'Hotel · guests, IPTV, PBX', [
     plan(960, 10, ['VLAN 20 · Lễ tân, POS · 10.40.20.0/24', 'VLAN 30 · Thoại · 10.40.30.0/24', 'VLAN 40 · IPTV · 10.40.40.0/23 (multicast)', 'VLAN 60 · Camera · 10.40.60.0/24', 'VLAN 100 · Wi-Fi khách · 10.40.100.0/21', 'VLAN 99 · Quản trị · 10.40.99.0/24', 'Khách: đăng nhập qua portal, giới hạn băng thông,', 'các máy khách không thấy nhau (client isolation)', 'POS tách riêng để đạt yêu cầu thanh toán thẻ']),
-    ['net', 'cloud', 60, 5, 'INTERNET|2 đường cáp quang'], ['f1', 'firewall', 305, 10, 'FW1|Active · portal khách'], ['f2', 'firewall', 525, 10, 'FW2|Standby'],
+    ['net', 'cloud', 403, -135, 'INTERNET|2 đường cáp quang'], ['f1', 'firewall', 305, 10, 'FW1|Active · portal khách'], ['f2', 'firewall', 525, 10, 'FW2|Standby'],
     ['c1', 'l3switch', 300, 150, 'CORE1'], ['c2', 'l3switch', 520, 150, 'CORE2'], ['pbx', 'ipPbx', 770, 150, 'PBX|Tổng đài nội bộ'],
     ['sf', 'switch', 60, 300, 'SW-TANG|VLAN 100'], ['sb', 'switch', 280, 300, 'SW-LETAN|VLAN 20'], ['st', 'switch', 500, 300, 'SW-PHONG|VLAN 30, 40'], ['sm', 'switch', 740, 300, 'SW-CCTV|VLAN 60'],
     ['a', 'ap', 30, 440, 'AP-Tầng'], ['m', 'mobile', 150, 440, 'Khách|Cách ly'], ['pos', 'posTerminal', 285, 440, 'POS'], ['ph', 'phone', 450, 440, 'Điện thoại phòng'], ['tv', 'television', 570, 440, 'IPTV'], ['cam', 'camera', 710, 440, 'CAM-SANH'], ['nvr', 'nvr', 840, 440, 'NVR|Lưu 30 ngày'],
-  ], [['net', 'f1', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'], ['c1', 'c2', { label: 'Stack', width: 4 }], ['c2', 'pbx'], ['c1', 'sf'], ['c1', 'sb'], ['c2', 'st'], ['c2', 'sm'],
+  ], [['net', 'f1', FO], ['net', 'f2', FO], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'c1'], ['f2', 'c2'], ['c1', 'c2', { label: 'Stack', width: 4 }], ['c2', 'pbx'], ['c1', 'sf'], ['c1', 'sb'], ['c2', 'st'], ['c2', 'sm'],
+    ['c2', 'sf', { dash: 'dash' }], ['c2', 'sb', { dash: 'dash' }], ['c1', 'st', { dash: 'dash' }], ['c1', 'sm', { dash: 'dash' }],
     ['sf', 'a'], ['a', 'm', WIFI], ['sb', 'pos'], ['st', 'ph'], ['st', 'tv'], ['sm', 'cam'], ['sm', 'nvr']]),
   G(GE, 'ent-factory', 'Nhà máy · tách IT và OT', 'Factory · IT/OT separation', [
-    plan(960, 30, ['Mạng IT · 10.50.0.0/16 · văn phòng, ERP', 'DMZ công nghiệp · 172.20.0.0/24 · Historian', 'Mạng OT · 192.168.50.0/24 · SCADA, HMI, PLC', 'IT không kết nối thẳng vào OT', 'Dữ liệu sản xuất đi một chiều: OT → Historian → ERP', 'OT không ra Internet; cập nhật qua máy trung gian', 'Truy cập từ xa của nhà thầu: VPN vào DMZ, có ghi hình']),
-    zone('z1', 30, 30, 260, 460, 'Mạng IT'), zone('z2', 330, 30, 240, 460, 'DMZ công nghiệp', ORANGE), zone('z3', 610, 30, 310, 460, 'Mạng OT', RED),
-    ['erp', 'server', 60, 70, 'ERP'], ['pc', 'pc', 60, 370, 'Văn phòng'], ['sw', 'switch', 180, 220, 'SW-IT'], ['f1', 'firewall', 420, 70, 'FW-IT|Chỉ ERP đọc Historian'], ['h', 'database', 420, 210, 'Historian'], ['f2', 'firewall', 420, 370, 'FW-OT|Chặn mọi kết nối từ IT'], ['sc', 'server', 650, 80, 'SCADA'], ['hmi', 'television', 810, 80, 'HMI'], ['so', 'switch', 635, 230, 'SW-OT1|Vòng ring'], ['so2', 'switch', 825, 230, 'SW-OT2|Vòng ring'], ['plc', 'plc', 650, 370, 'PLC-1'], ['plc2', 'plc', 810, 370, 'PLC-2'],
-  ], [['erp', 'sw'], ['pc', 'sw'], ['sw', 'f1'], ['f1', 'h'], ['h', 'f2'], ['f2', 'so', 'Chỉ cổng cho phép'], ['so', 'so2', { label: 'Ring' }], ['so', 'sc'], ['so2', 'hmi'], ['so', 'plc'], ['so2', 'plc2'], ['plc', 'plc2', { dash: 'dash' }]]),
+    plan(960, 30, ['Mạng IT · 10.50.0.0/16 · văn phòng, ERP', 'DMZ công nghiệp · 172.20.0.0/24 · Historian, jump host', 'Mạng OT · 192.168.50.0/24 · SCADA, HMI, PLC', 'IT không kết nối thẳng vào OT: mọi luồng dừng ở DMZ', 'Dữ liệu sản xuất đi một chiều: OT → Historian → ERP', 'OT không ra Internet; bản vá đi qua máy trung gian', 'Nhà thầu: VPN + MFA vào jump host, có ghi hình']),
+    zone('z1', 30, 30, 260, 480, 'Mạng IT'), zone('z2', 330, 30, 240, 480, 'DMZ công nghiệp', ORANGE), zone('z3', 610, 30, 310, 480, 'Mạng OT', RED),
+    ['erp', 'server', 60, 70, 'ERP'], ['pc', 'pc', 60, 370, 'Văn phòng'], ['sw', 'switch', 180, 220, 'SW-IT'], ['f1', 'firewall', 422, 65, 'FW-IT|Chỉ vào DMZ'], ['sd', 'switch', 418, 190, 'SW-DMZ'], ['h', 'database', 350, 300, 'Historian'], ['j', 'bastion', 500, 300, 'JUMP|MFA'], ['f2', 'firewall', 422, 415, 'FW-OT|Chặn mọi kết nối từ IT'],
+    ['sc', 'server', 650, 80, 'SCADA'], ['hmi', 'television', 810, 80, 'HMI'], ['so', 'switch', 635, 230, 'SW-OT1|Switch công nghiệp'], ['so2', 'switch', 825, 230, 'SW-OT2'], ['plc', 'plc', 650, 390, 'PLC-1'], ['plc2', 'plc', 830, 390, 'PLC-2'],
+  ], [['erp', 'sw'], ['pc', 'sw'], ['sw', 'f1'], ['f1', 'sd'], ['sd', 'h'], ['sd', 'j'], ['sd', 'f2'], ['f2', 'so'], ['so', 'so2', { label: 'Ring' }], ['so', 'sc'], ['so2', 'hmi'], ['so', 'plc'], ['so2', 'plc2']]),
   G(GE, 'ent-retail', 'Chuỗi cửa hàng · SD-WAN', 'Retail chain · SD-WAN', [
     plan(960, 200, ['Mỗi cửa hàng một dải /24: 10.60.N.0/24', 'VLAN 10 · POS · không ra Internet trực tiếp', 'VLAN 20 · Wi-Fi nhân viên', 'VLAN 30 · Wi-Fi khách · tách hẳn khỏi POS', 'Cấu hình cửa hàng mới: cắm là chạy (zero-touch)', 'Mất cáp quang: tự chuyển sang 4G']),
     ['dc', 'datacenter', 300, 20, { w: 330, h: 130, label: 'Trung tâm · POS, kho' }], ['e0', 'sdwanEdge', 340, 70, 'EDGE-HQ'], ['db', 'database', 520, 70, 'DB'],
@@ -1293,12 +1357,27 @@ TEMPLATES.push(
     zone('z1', 480, 20, 460, 220, 'DMZ · 172.16.0.0/24', ORANGE), zone('z2', 480, 260, 460, 230, 'Inside · 10.0.0.0/16', GREEN),
     ['net', 'cloud', 40, 190, 'INTERNET'], ['fw', 'firewall', 280, 200, 'FW|Mặc định chặn'], ['sd', 'switch', 510, 90, 'SW-DMZ'], ['w', 'webServer', 670, 45, 'WEB'], ['m', 'mailServer', 820, 90, 'MAIL'], ['d', 'dnsServer', 670, 160, 'DNS'], ['c', 'l3switch', 510, 350, 'SW-CORE'], ['ad', 'server', 720, 290, 'AD'], ['p', 'pc', 720, 400, 'PC'],
   ], [['net', 'fw', { ...FO, label: 'Untrust' }], ['fw', 'sd', 'Chỉ 80, 443, 25, 53'], ['sd', 'w'], ['sd', 'm'], ['sd', 'd'], ['fw', 'c', 'Trust'], ['c', 'ad'], ['c', 'p']]),
+  // Mỗi vùng một switch và một cổng firewall: web, app, database nói chuyện với nhau đều phải qua luật.
+  G(GS, 'sec-web-onprem', 'Web công khai đặt tại công ty', 'On-premises public website', [
+    plan(1120, 30, ['Chỉ mở 443 từ Internet, và chỉ tới WAF', 'WAF giải mã TLS, chặn SQL injection, XSS rồi mới chuyển tiếp', 'LB kiểm tra sức khoẻ, bỏ máy web hỏng ra khỏi nhóm', 'WEB không được nối thẳng tới DB', 'Vùng DATA không có đường ra Internet', 'DNS công khai trỏ về IP của WAF; chống DDoS thuê của nhà mạng hoặc CDN', 'Quản trị viên vào qua jump host, có MFA và ghi lại phiên', 'Log của FW, WAF, WEB gửi về SIEM']),
+    zone('z1', 620, 20, 480, 230, 'DMZ · 172.16.10.0/24', ORANGE), zone('z2', 620, 270, 480, 230, 'APP · 10.10.20.0/24'), zone('z3', 620, 520, 480, 230, 'DATA · 10.10.30.0/24', GREEN),
+    ['f', 'table', 20, 40, { label: 'Đường đi của một yêu cầu\n1. Khách → FW → WAF · 443\n2. WAF → LB → WEB · 80\n3. WEB → FW → APP · 8080\n4. APP → FW → DB · 3306', w: 330, h: 150 }],
+    ['u', 'user', 20, 360, 'Khách'], ['net', 'cloud', 130, 350, 'INTERNET'], ['r', 'router', 300, 358, 'R-EDGE|2 nhà mạng, BGP'], ['fw', 'firewall', 470, 356, 'FW|Cặp HA'],
+    ['s', 'siem', 200, 600, 'SIEM|Gom log'], ['j', 'bastion', 380, 600, 'JUMP|MFA, ghi lại phiên'],
+    ['sd', 'switch', 680, 50, 'SW-DMZ'], ['waf', 'waf', 670, 170, 'WAF|TLS dừng ở đây'], ['lb', 'loadBalancer', 785, 170, 'LB|VIP'], ['w1', 'webServer', 900, 170, 'WEB-1'], ['w2', 'webServer', 1020, 170, 'WEB-2'],
+    ['sa', 'switch', 832, 300, 'SW-APP'], ['a1', 'server', 730, 410, 'APP-1'], ['a2', 'server', 946, 410, 'APP-2'],
+    ['sb', 'switch', 832, 550, 'SW-DATA'], ['d1', 'database', 730, 665, 'DB chính'], ['d2', 'database', 946, 665, 'DB bản sao'],
+  ], [['u', 'net'], ['net', 'r', FO], ['r', 'fw'], ['fw', 'sd'], ['fw', 'sa'], ['fw', 'sb'], ['fw', 'j'], ['fw', 's', { dash: 'dot', label: 'log' }],
+    ['sd', 'waf'], ['sd', 'lb'], ['sd', 'w1'], ['sd', 'w2'], ['sa', 'a1'], ['sa', 'a2'], ['sb', 'd1'], ['sb', 'd2'], ['d1', 'd2', { dash: 'dot', label: 'Sao chép' }]]),
   G(GS, 'sec-defense', 'Bảo vệ nhiều lớp', 'Defense in depth', [
     ['u', 'user', 30, 200, 'Người dùng'], ['net', 'cloud', 150, 190, 'INTERNET'], ['fw', 'firewall', 330, 200, 'FW|Lớp mạng'], ['ips', 'idsIps', 480, 200, 'IPS|Chữ ký tấn công'], ['waf', 'waf', 630, 200, 'WAF|Lớp ứng dụng'], ['w', 'webServer', 780, 200, 'WEB'], ['db', 'database', 910, 200, 'DB'], ['s', 'siem', 560, 370, 'SIEM|Gom log, cảnh báo'],
   ], [['u', 'net'], ['net', 'fw'], ['fw', 'ips'], ['ips', 'waf'], ['waf', 'w'], ['w', 'db'], ['fw', 's', { dash: 'dot' }], ['ips', 's', { dash: 'dot' }], ['waf', 's', { dash: 'dot' }], ['w', 's', { dash: 'dot', label: 'log' }]]),
   G(GS, 'sec-remote-vpn', 'VPN cho người làm từ xa', 'Remote access VPN', [
-    ['l', 'vpnClient', 40, 90, 'VPN-LAPTOP|Ở nhà'], ['m', 'mobile', 40, 310, 'Điện thoại|4G'], ['n', 'cloud', 210, 190, 'INTERNET'], ['g', 'vpnGateway', 430, 200, 'VPN-GW|Cấp IP 10.8.0.0/24'], ['r', 'server', 640, 60, 'RADIUS'], ['f', 'mfa', 810, 70, 'MFA|Mã một lần'], ['fw', 'firewall', 640, 200, 'FW|Theo nhóm người dùng'], ['s', 'server', 840, 190, 'SRV|Ứng dụng nội bộ'],
-  ], [['l', 'n', VPN], ['m', 'n', VPN], ['n', 'g', { ...VPN, label: 'TLS / IPsec' }], ['g', 'r', 'Xác thực'], ['r', 'f'], ['g', 'fw'], ['fw', 's']]),
+    plan(1080, 30, ['Nhân viên: nhóm AD "VPN-NV", nhận IP 10.8.0.0/24, vào ứng dụng nội bộ', 'Nhà thầu: nhóm "VPN-NT", nhận IP 10.8.1.0/24, chỉ tới jump host', 'Tài khoản nhà thầu có ngày hết hạn, phiên làm việc được ghi hình', 'Bắt buộc MFA cho mọi người, kể cả quản trị viên', 'Split tunnel: chỉ mạng công ty đi qua VPN, web cá nhân đi thẳng', 'Không vào được: thử lần lượt Internet, tài khoản, MFA, IP được cấp, luật FW']),
+    ['l', 'vpnClient', 40, 60, 'NHÂN VIÊN|Laptop ở nhà'], ['m', 'mobile', 50, 200, 'Điện thoại|4G'], ['nt', 'laptop', 40, 350, 'NHÀ THẦU|Máy ngoài công ty'], ['n', 'cloud', 200, 190, 'INTERNET'], ['g', 'vpnGateway', 430, 200, 'VPN-GW|Cấp IP theo nhóm'],
+    ['r', 'server', 640, 40, 'RADIUS|Chính sách VPN'], ['ad', 'identityProvider', 830, 0, 'AD|Nhóm VPN-NV, VPN-NT'], ['f', 'mfa', 830, 110, 'MFA|Mã một lần'], ['fw', 'firewall', 640, 200, 'FW|Luật theo nhóm'], ['s', 'server', 834, 230, 'SRV|Ứng dụng nội bộ'],
+    ['j', 'bastion', 640, 350, 'JUMP|Ghi hình phiên'], ['t', 'server', 834, 350, 'MÁY ĐƯỢC PHÉP|Chỉ RDP, SSH từ JUMP'],
+  ], [['l', 'n', VPN], ['m', 'n', VPN], ['nt', 'n', { ...VPN, color: ORANGE }], ['n', 'g', { ...VPN, label: 'TLS / IPsec' }], ['g', 'r', 'Xác thực'], ['r', 'ad', { dash: 'dot' }], ['r', 'f', { dash: 'dot' }], ['g', 'fw'], ['fw', 's'], ['fw', 'j', 'Nhà thầu'], ['j', 't']]),
   G(GS, 'sec-zero-trust', 'Zero Trust · kiểm tra mọi truy cập', 'Zero Trust access', [
     ['u', 'user', 40, 190, 'Nhân viên|Ở bất kỳ đâu'], ['p', 'proxy', 270, 190, 'ZT-PROXY|Điểm kiểm soát'], ['i', 'identityProvider', 270, 40, 'IDP|Danh tính'], ['m', 'mfa', 480, 40, 'MFA'], ['n', 'nac', 270, 350, 'POSTURE|Thiết bị đạt chuẩn'], ['a1', 'webServer', 620, 110, 'APP-1'], ['a2', 'database', 620, 260, 'APP-2'], ['s', 'siem', 820, 190, 'SIEM'],
   ], [['u', 'p', 'Mọi yêu cầu'], ['p', 'i'], ['i', 'm'], ['p', 'n'], ['p', 'a1', 'Quyền tối thiểu'], ['p', 'a2'], ['a1', 's', { dash: 'dot' }], ['a2', 's', { dash: 'dot' }]]),
@@ -1310,10 +1389,10 @@ TEMPLATES.push(
   ], [['n', 'c1', FO], ['n', 'c2', FO], ['c1', 'c2', { ...FO, label: 'Po1', width: 4 }], ['c1', 'g1', FO], ['c1', 'g2', FO], ['c2', 'g1', FO], ['c2', 'g2', FO], ['g1', 'g2', { label: 'Po2 · Gateway, STP root', width: 4 }], ['g1', 'a1'], ['g1', 'a2'], ['g1', 'a3', { dash: 'dash' }], ['g2', 'a1', { dash: 'dash' }], ['g2', 'a2', { dash: 'dash' }], ['g2', 'a3'], ['a1', 'h1'], ['a2', 'h2'], ['a3', 'h3']]),
   G(GD, 'dc-san', 'Lưu trữ SAN · hai đường độc lập', 'Dual-fabric SAN', [
     ['h1', 'virtualMachine', 170, 50, 'HOST-1|2 card HBA'], ['h2', 'virtualMachine', 540, 50, 'HOST-2|2 card HBA'], ['a', 'sanSwitch', 170, 220, 'SAN-A|Fabric A'], ['b', 'sanSwitch', 540, 220, 'SAN-B|Fabric B'], ['s', 'nasArray', 360, 390, 'STORAGE|Controller kép'], ['t', 'tapeLibrary', 680, 390, 'TAPE|Sao lưu'],
-  ], [['h1', 'a', FO], ['h1', 'b', FO], ['h2', 'a', FO], ['h2', 'b', FO], ['a', 's', FO], ['b', 's', FO], ['b', 't', FO]]),
+  ], [['h1', 'a', { ...FO, la: 'HBA0', lb: 'fc1/1' }], ['h1', 'b', { ...FO, la: 'HBA1', lb: 'fc1/1' }], ['h2', 'a', { ...FO, la: 'HBA0', lb: 'fc1/2' }], ['h2', 'b', { ...FO, la: 'HBA1', lb: 'fc1/2' }], ['a', 's', { ...FO, la: 'fc1/3', label: 'Controller A' }], ['b', 's', { ...FO, la: 'fc1/3', label: 'Controller B' }], ['b', 't', { ...FO, la: 'fc1/4' }]]),
   G(GD, 'dc-room', 'Phòng máy · nguồn, lạnh, cảm biến', 'Server room · power, cooling, sensors', [
     ['cu', 'switch', 300, 40, 'SW-TOR|Top of rack'], ['pp', 'patchPanel', 130, 40, 'PP'], ['sv', 'serverCluster', 490, 40, 'SERVERS'], ['pdu', 'pdu', 490, 190, 'PDU'], ['u', 'ups', 300, 190, 'UPS|Pin dự phòng'], ['ac', 'precisionCooling', 130, 190, 'CRAC'], ['t', 'temperatureSensor', 130, 340, 'TEMP'], ['sm', 'smokeSensor', 300, 340, 'SMOKE'], ['da', 'doorAccess', 490, 340, 'DOOR'], ['m', 'monitor', 300, 460, 'NMS|Cảnh báo môi trường'],
-  ], [['pp', 'cu'], ['cu', 'sv'], ['pdu', 'sv', 'Nguồn'], ['u', 'pdu'], ['ac', 'm', { dash: 'dot' }], ['t', 'm', { dash: 'dot' }], ['sm', 'm', { dash: 'dot' }], ['da', 'm', { dash: 'dot' }]]),
+  ], [['pp', 'cu'], ['cu', 'sv'], ['pdu', 'sv', 'Nguồn'], ['pdu', 'cu', 'Nguồn'], ['u', 'pdu'], ['ac', 'm', { dash: 'dot' }], ['t', 'm', { dash: 'dot' }], ['sm', 'm', { dash: 'dot' }], ['da', 'm', { dash: 'dot' }]]),
   G(GD, 'cloud-vpc', 'Cloud · VPC public và private', 'Cloud · Public and private subnets', [
     ['v', 'vpc', 170, 20, { w: 740, h: 480, label: 'VPC · 10.0.0.0/16' }], ['p', 'publicSubnet', 200, 60, { w: 310, h: 410, label: 'Public · 10.0.1.0/24', dash: 'dash' }], ['q', 'privateSubnet', 560, 60, { w: 320, h: 410, label: 'Private · 10.0.2.0/24', dash: 'dash' }],
     ['n', 'cloud', 30, 210, 'INTERNET'], ['i', 'internetGateway', 230, 220, 'IGW'], ['l', 'loadBalancer', 400, 110, 'LB'], ['g', 'natGateway', 400, 340, 'NAT'], ['a', 'vm', 600, 90, 'APP-1'], ['b', 'vm', 780, 200, 'APP-2'], ['d', 'sqlDatabase', 690, 360, 'SQL'],
@@ -1341,37 +1420,39 @@ TEMPLATES.push(
 );
 TEMPLATES.push(
   G(GE, 'ent-wifi-floors', 'Wi-Fi nhiều tầng · WLC', 'Multi-floor Wi-Fi with WLC', [
-    plan(960, 40, ['SSID Corp · WPA2/3-Enterprise · VLAN 30', 'SSID Guest · portal · VLAN 100, chỉ ra Internet', 'AP cùng tầng xen kênh 1, 6, 11 (2.4 GHz)', '5 GHz: kênh 36, 52, 149, độ rộng 40 MHz', 'AP nhận IP ở VLAN quản trị 99, tìm WLC qua DHCP option 43', 'Roaming giữa các AP do WLC điều phối']),
+    plan(960, 40, ['SSID Corp · WPA2/3-Enterprise · VLAN 30', 'SSID Guest · portal · VLAN 100, chỉ ra Internet', 'AP cùng tầng xen kênh 1, 6, 11 (2.4 GHz)', '5 GHz: kênh 36, 52, 149, độ rộng 40 MHz', 'AP nhận IP ở VLAN quản trị 99, tìm WLC qua DHCP option 43', 'Roaming giữa các AP do WLC điều phối', 'WLC-1 chết: AP giữ kết nối và chuyển sang WLC-2 (HA SSO)', 'RADIUS nên có hai máy; mất RADIUS thì SSID Corp không vào mới được']),
     zone('z3', 30, 150, 880, 110, 'TẦNG 3', GRAY), zone('z2', 30, 275, 880, 110, 'TẦNG 2', GRAY), zone('z1', 30, 400, 880, 110, 'TẦNG 1', GRAY),
-    ['core', 'l3switch', 300, 30, 'SW-CORE'], ['wlc', 'wlc', 110, 35, 'WLC|CAPWAP tới mọi AP'], ['rad', 'server', 520, 20, 'RADIUS|Xác thực 802.1X'],
+    ['core', 'l3switch', 300, 30, 'SW-CORE'], ['wlc', 'wlc', 110, -100, 'WLC-1|Active'], ['wlc2', 'wlc', 110, 45, 'WLC-2|Standby'], ['rad', 'server', 520, 20, 'RADIUS|802.1X, trả về VLAN'], ['ad', 'identityProvider', 700, 25, 'AD|Người dùng, nhóm'],
     ['a31', 'ap', 50, 185, 'AP-T3-1|Kênh 1'], ['s3', 'switch', 220, 185, 'SW-T3|PoE+'], ['a32', 'ap', 590, 185, 'AP-T3-2|Kênh 6'], ['l3', 'laptop', 790, 190, 'LT-T3|SSID Corp'],
     ['a21', 'ap', 50, 310, 'AP-T2-1|Kênh 11'], ['s2', 'switch', 310, 310, 'SW-T2|PoE+'], ['a22', 'ap', 590, 310, 'AP-T2-2|Kênh 1'], ['l2', 'mobile', 790, 310, 'Khách-T2|SSID Guest'],
     ['a11', 'ap', 50, 435, 'AP-T1-1|Kênh 6'], ['s1', 'switch', 400, 435, 'SW-T1|PoE+'], ['a12', 'ap', 590, 435, 'AP-T1-2|Kênh 11'], ['l1', 'tablet', 790, 435, 'Tablet-T1|SSID Corp'],
-  ], [['core', 'wlc'], ['core', 'rad'], ['core', 's3', FO], ['core', 's2', FO], ['core', 's1', FO], ['s3', 'a31'], ['s3', 'a32'], ['s2', 'a21'], ['s2', 'a22'], ['s1', 'a11'], ['s1', 'a12'],
+  ], [['core', 'wlc'], ['core', 'wlc2'], ['wlc', 'wlc2', { dash: 'dash', label: 'HA' }], ['core', 'rad'], ['rad', 'ad', { dash: 'dot' }], ['core', 's3', FO], ['core', 's2', FO], ['core', 's1', FO], ['s3', 'a31'], ['s3', 'a32'], ['s2', 'a21'], ['s2', 'a22'], ['s1', 'a11'], ['s1', 'a12'],
     ['a32', 'l3', WIFI], ['a22', 'l2', WIFI], ['a12', 'l1', WIFI]]),
   G(GE, 'ent-cctv', 'Camera giám sát · VLAN riêng', 'CCTV on a dedicated VLAN', [
-    plan(960, 40, ['VLAN 60 · Camera · 10.1.60.0/24, IP tĩnh', 'Camera không ra Internet, không vào mạng nhân viên', 'Chỉ NVR và máy giám sát được kết nối tới camera', 'Xem từ xa: qua VPN, không mở cổng NVR ra Internet', '8 camera 4 MP ≈ 32 Mb/s ghi liên tục', 'Lưu 30 ngày ≈ 10 TB (H.265)', 'Đổi mật khẩu mặc định, cập nhật firmware camera']),
+    plan(960, 40, ['VLAN 60 · Camera · 10.1.60.0/24, IP tĩnh', 'Camera không ra Internet, không vào mạng nhân viên', 'Chỉ NVR và máy giám sát được kết nối tới camera', 'Xem từ xa: qua VPN, không mở cổng NVR ra Internet', '6 camera 4 MP, mỗi cái 4 Mb/s: 24 Mb/s ghi liên tục', 'Lưu 30 ngày ≈ 8 TB (H.265)', 'Đổi mật khẩu mặc định, cập nhật firmware camera']),
     ['net', 'cloud', 30, 30, 'INTERNET'], ['fw', 'firewall', 230, 40, 'FW|VPN cho xem từ xa'], ['core', 'l3switch', 420, 40, 'SW-CORE|ACL chặn VLAN 60'], ['nvr', 'nvr', 640, 35, 'NVR|RAID 5, lưu 30 ngày'], ['mon', 'television', 810, 40, 'Màn hình bảo vệ'],
     ['s1', 'switch', 200, 220, 'SW-POE1|Khu văn phòng'], ['s2', 'switch', 620, 220, 'SW-POE2|Khu kho, bãi xe'],
     ['c1', 'camera', 60, 400, 'CAM-CUA'], ['c2', 'camera', 200, 400, 'CAM-SANH'], ['c3', 'camera', 340, 400, 'CAM-HANHLANG'], ['c4', 'camera', 500, 400, 'CAM-KHO'], ['c5', 'camera', 640, 400, 'CAM-BAIXE'], ['c6', 'camera', 780, 400, 'CAM-CONG|Ngoài trời, PoE+'],
     ['u', 'vpnClient', 30, 220, 'Quản lý|Xem qua VPN'],
   ], [['net', 'fw', FO], ['fw', 'core'], ['core', 'nvr'], ['nvr', 'mon'], ['core', 's1', { mode: 'trunk', label: 'trunk' }], ['core', 's2', { mode: 'trunk', label: 'trunk' }],
     ['s1', 'c1'], ['s1', 'c2'], ['s1', 'c3'], ['s2', 'c4'], ['s2', 'c5'], ['s2', 'c6'], ['u', 'net', VPN]]),
+  // SBC, tổng đài và gateway đều cắm vào switch lõi; chỉ SBC lộ ra ngoài.
   G(GE, 'ent-voip', 'Tổng đài IP · SIP trunk', 'IP telephony with SIP trunk', [
-    plan(960, 40, ['Voice VLAN 20 · 10.1.20.0/24 · DHCP option 150/66', 'Điện thoại gắn nhãn VLAN 20; PC cắm sau điện thoại ở VLAN 10', 'QoS: thoại đánh dấu EF (DSCP 46), hàng đợi ưu tiên', 'G.711 ≈ 87 kb/s mỗi cuộc gọi; G.729 ≈ 31 kb/s', 'SBC che tổng đài, chỉ nhận SIP từ IP của nhà mạng', 'Mất SIP trunk: gọi ra qua cổng analog dự phòng', 'Trễ một chiều < 150 ms, jitter < 30 ms, mất gói < 1%']),
-    ['itsp', 'cloud', 30, 30, 'NHÀ MẠNG THOẠI|SIP trunk'], ['sbc', 'sbc', 240, 40, 'SBC|Chỉ nhận SIP từ nhà mạng'], ['pbx', 'ipPbx', 430, 40, 'PBX|Tổng đài, hộp thư thoại'], ['gw', 'voiceGateway', 620, 40, 'VOICE-GW|2 đường analog dự phòng'], ['pstn', 'cellTower', 810, 40, 'PSTN'],
-    ['core', 'l3switch', 430, 200, 'SW-CORE|Tin DSCP từ điện thoại'], ['sw', 'switch', 430, 340, 'SW-POE|Voice VLAN 20, PoE'],
-    ['p1', 'phone', 170, 460, 'IP-Phone-LT|Lễ tân'], ['pc', 'pc', 20, 460, 'PC-LT|VLAN 10'], ['p2', 'phone', 330, 460, 'IP-Phone-KD'], ['p3', 'phone', 490, 460, 'IP-Phone-GD'], ['sf', 'laptop', 640, 465, 'Softphone|Làm từ xa qua VPN'], ['conf', 'phone', 800, 460, 'Phone-HOP|Phòng họp'],
-  ], [['itsp', 'sbc', { label: 'SIP + RTP' }], ['sbc', 'pbx'], ['pbx', 'gw'], ['gw', 'pstn', { dash: 'dash', label: 'Dự phòng' }], ['pbx', 'core'], ['core', 'sw', { mode: 'trunk' }],
-    ['sw', 'p1'], ['p1', 'pc'], ['sw', 'p2'], ['sw', 'p3'], ['sw', 'conf'], ['sf', 'core', VPN]]),
+    plan(960, 40, ['Voice VLAN 20 · 10.1.20.0/24 · DHCP option 150/66', 'Điện thoại gắn nhãn VLAN 20; PC cắm sau điện thoại ở VLAN 10', 'QoS: thoại đánh dấu EF (DSCP 46), hàng đợi ưu tiên', 'G.711 ≈ 87 kb/s mỗi cuộc gọi; G.729 ≈ 31 kb/s', 'SBC đứng giữa: bên ngoài không gọi thẳng được vào PBX', 'Softphone ở xa: SIP TLS + SRTP tới SBC, phải đăng nhập', 'Mất SIP trunk: gọi ra qua cổng analog dự phòng', 'Trễ một chiều < 150 ms, jitter < 30 ms, mất gói < 1%']),
+    ['itsp', 'cloud', 30, 30, 'NHÀ MẠNG THOẠI|SIP trunk'], ['net', 'cloud', 30, 220, 'INTERNET'], ['sf', 'laptop', 40, 370, 'Softphone|Nhân viên ở nhà'], ['sbc', 'sbc', 250, 120, 'SBC|DMZ thoại'],
+    ['core', 'l3switch', 450, 120, 'SW-CORE|Tin DSCP từ SW-POE'], ['pbx', 'ipPbx', 660, 30, 'PBX|Tổng đài, hộp thư thoại'], ['gw', 'voiceGateway', 660, 210, 'VOICE-GW|2 đường analog'], ['pstn', 'cellTower', 850, 210, 'PSTN'],
+    ['sw', 'switch', 450, 280, 'SW-POE|Voice VLAN 20, PoE'],
+    ['p1', 'phone', 330, 430, 'IP-Phone-LT|Lễ tân'], ['pc', 'pc', 190, 430, 'PC-LT|VLAN 10'], ['p2', 'phone', 460, 430, 'IP-Phone-KD'], ['p3', 'phone', 590, 430, 'IP-Phone-GD'], ['conf', 'phone', 720, 430, 'Phone-HOP|Phòng họp'],
+  ], [['itsp', 'sbc', { label: 'SIP + RTP' }], ['sf', 'net', { dash: 'dash' }], ['net', 'sbc', { dash: 'dash', label: 'SIP TLS' }], ['sbc', 'core'], ['core', 'pbx'], ['core', 'gw'], ['gw', 'pstn', { dash: 'dash', label: 'Dự phòng' }], ['core', 'sw', { mode: 'trunk', label: 'trunk' }],
+    ['sw', 'p1'], ['p1', 'pc'], ['sw', 'p2'], ['sw', 'p3'], ['sw', 'conf']]),
   G(GE, 'ent-ad-sites', 'Active Directory · nhiều site', 'Active Directory across sites', [
     plan(960, 40, ['Một forest, một domain: corp.local', 'Mỗi site khai báo subnet để máy trạm tìm DC gần nhất', 'HQ giữ 5 vai trò FSMO (PDC Emulator trên DC1)', 'Mọi DC ở HQ và DR đều là Global Catalog và DNS', 'Chi nhánh dùng RODC: không lưu mật khẩu quản trị', 'Đồng bộ trong site: gần như tức thì', 'Đồng bộ giữa các site: theo lịch, mặc định 180 phút', 'Sao lưu System State của ít nhất 2 DC']),
-    zone('zh', 30, 30, 400, 230, 'SITE HQ · 10.1.0.0/16'), zone('zb', 30, 290, 400, 220, 'SITE CHI NHÁNH · 10.2.0.0/16', GREEN), zone('zd', 510, 290, 400, 220, 'SITE DR · 10.9.0.0/16', ORANGE),
+    zone('zh', 30, 30, 400, 250, 'SITE HQ · 10.1.0.0/16'), zone('zb', 30, 290, 400, 220, 'SITE CHI NHÁNH · 10.2.0.0/16', GREEN), zone('zd', 510, 290, 400, 220, 'SITE DR · 10.9.0.0/16', ORANGE),
     ['ca', 'server', 60, 80, 'CA|Cấp chứng chỉ'], ['dc1', 'server', 205, 80, 'DC1|PDC, RID, Infra, GC'], ['dc2', 'server', 360, 80, 'DC2|Schema, Naming, GC'], ['pc1', 'pc', 110, 195, 'PC-HQ'],
     ['ro', 'server', 80, 340, 'RODC|Chỉ đọc, GC, DNS'], ['pc2', 'pc', 220, 350, 'PC-CN'], ['fs', 'nas', 350, 420, 'FILE-CN|DFS'],
     ['dc3', 'server', 560, 340, 'DC3|GC, DNS'], ['bk', 'backupServer', 730, 345, 'BACKUP|System State'],
     ['wan', 'mplsCloud', 620, 100, 'WAN|MPLS / VPN'],
-  ], [['dc1', 'dc2'], ['dc1', 'ca'], ['pc1', 'dc1', { dash: 'dot' }], ['dc2', 'wan'], ['wan', 'ro', { dash: 'dash', label: 'Một chiều' }], ['wan', 'dc3', { dash: 'dash', label: 'Theo lịch' }],
+  ], [['dc1', 'dc2', { dash: 'dot', label: 'Đồng bộ' }], ['dc1', 'ca', { dash: 'dot' }], ['pc1', 'dc1', { dash: 'dot' }], ['dc2', 'wan'], ['wan', 'ro', { dash: 'dash', label: 'Một chiều' }], ['wan', 'dc3', { dash: 'dash', label: 'Theo lịch' }],
     ['pc2', 'ro', { dash: 'dot', label: 'Đăng nhập' }], ['pc2', 'fs'], ['dc3', 'bk']]),
   G(GE, 'ent-backup', 'Sao lưu 3-2-1', '3-2-1 backup', [
     plan(960, 40, ['3 bản dữ liệu: bản gốc + 2 bản sao lưu', '2 loại phương tiện: đĩa và cloud hoặc băng từ', '1 bản để ngoài site', 'Thêm 1 bản không sửa được (immutable) chống ransomware', 'Hằng ngày: incremental · Hằng tuần: synthetic full', 'Giữ: 14 ngày, 4 tuần, 12 tháng, 3 năm', 'RPO 24 giờ; cơ sở dữ liệu sao lưu log mỗi 15 phút', 'Khôi phục thử mỗi tháng, ghi lại thời gian thật']),
@@ -1399,10 +1480,10 @@ TEMPLATES.push(
   G(GD, 'dc-active-active', 'Hai trung tâm dữ liệu chạy song song', 'Active-active data centers', [
     plan(960, 40, ['Cả hai DC cùng phục vụ; GSLB chia theo sức khoẻ và vị trí', 'Cùng dải IP công khai quảng bá BGP từ cả hai DC', 'Cơ sở dữ liệu sao chép đồng bộ: cần độ trễ < 5 ms', 'Hai DC cách nhau dưới khoảng 100 km', 'Witness ở site thứ ba phá thế hoà khi đứt đường nối', 'Mỗi DC phải chịu được 100% tải', 'RPO = 0, RTO tính bằng giây đến phút']),
     ['dca', 'datacenter', 20, 180, { w: 400, h: 330, label: 'DC-A' }], ['dcb', 'datacenter', 530, 180, { w: 400, h: 330, label: 'DC-B' }],
-    ['u', 'user', 440, 0, 'Người dùng'], ['g', 'dnsServer', 440, 122, 'GSLB|Kiểm tra sức khoẻ 2 DC'], ['w', 'server', 640, 60, 'WITNESS|Site thứ ba'],
+    ['u', 'user', 240, -30, 'Người dùng'], ['net', 'cloud', 435, 50, 'INTERNET|BGP từ cả hai DC'], ['g', 'dnsServer', 660, -30, 'GSLB|Kiểm tra sức khoẻ 2 DC'], ['w', 'server', 453, 560, 'WITNESS|Site thứ ba'],
     ['fa', 'firewall', 40, 230, 'FW-A'], ['la', 'loadBalancer', 190, 230, 'LB-A'], ['aa', 'serverCluster', 340, 230, 'APP-A'], ['da', 'database', 340, 400, 'DB-A'], ['sa', 'nasArray', 150, 400, 'STORAGE-A'],
     ['fb', 'firewall', 860, 230, 'FW-B'], ['lb', 'loadBalancer', 705, 230, 'LB-B'], ['ab', 'serverCluster', 555, 230, 'APP-B'], ['db', 'database', 555, 400, 'DB-B'], ['sb', 'nasArray', 750, 400, 'STORAGE-B'],
-  ], [['u', 'g'], ['g', 'fa', { dash: 'dash' }], ['g', 'fb', { dash: 'dash' }], ['fa', 'la'], ['la', 'aa'], ['aa', 'da'], ['da', 'sa'], ['fb', 'lb'], ['lb', 'ab'], ['ab', 'db'], ['db', 'sb'],
+  ], [['u', 'g', { dash: 'dot', label: 'Hỏi địa chỉ' }], ['u', 'net'], ['net', 'fa', FO], ['net', 'fb', FO], ['fa', 'la'], ['la', 'aa'], ['aa', 'da'], ['da', 'sa'], ['fb', 'lb'], ['lb', 'ab'], ['ab', 'db'], ['db', 'sb'],
     ['da', 'db', { ...FO, label: 'Đồng bộ', width: 4 }], ['w', 'da', { dash: 'dot' }], ['w', 'db', { dash: 'dot' }]]),
   G(GC, 'ccna-portsec', 'CCNA · Port security', 'CCNA · Port security', [
     plan(720, 40, ['switchport mode access', 'switchport port-security', 'switchport port-security maximum 2', 'switchport port-security mac-address sticky', 'switchport port-security violation shutdown', 'Kiểm tra: show port-security interface Fa0/3', 'Khôi phục: shutdown rồi no shutdown'], 320),
@@ -1424,19 +1505,19 @@ TEMPLATES.push(
   // ----- Hạ tầng vật lý
   G(GP, 'phys-rack', 'Tủ rack · bố trí thiết bị và nguồn', 'Rack layout and power', [
     plan(960, 30, ['Thiết bị nặng (UPS, storage) đặt dưới đáy tủ', 'Patch panel trên cùng, switch ngay dưới, chừa 1U đi cáp', 'Mỗi máy chủ 2 nguồn: một vào PDU-A, một vào PDU-B', 'PDU-A và PDU-B lấy từ hai UPS khác nhau', 'Chừa 20–30% số U cho mở rộng', 'Luồng khí: hút lạnh mặt trước, xả nóng mặt sau', 'Dán nhãn hai đầu mỗi sợi cáp; sơ đồ tủ dán ở cửa']),
-    zone('ra', 40, 20, 290, 510, 'RACK A · MẠNG · 42U', GRAY), zone('rb', 380, 20, 290, 510, 'RACK B · MÁY CHỦ · 42U', GRAY),
-    ['pp', 'patchPanel', 150, 60, 'PP-01|U42 · cáp về các tầng'], ['fw', 'firewall', 152, 155, 'FW|U38'], ['core', 'l3switch', 146, 250, 'SW-CORE|U36'], ['acc', 'switch', 146, 345, 'SW-ACC|U34'], ['ua', 'ups', 150, 435, 'UPS-A|U1–U4'],
-    ['tor', 'switch', 490, 60, 'SW-TOR|U42'], ['h1', 'server', 504, 150, 'ESXi-01|U30–U31'], ['h2', 'server', 504, 250, 'ESXi-02|U28–U29'], ['st', 'nasArray', 494, 350, 'STORAGE|U10–U13'], ['ub', 'ups', 494, 435, 'UPS-B|U1–U4'],
-    ['pa', 'pdu', 760, 60, 'PDU-A|Nguồn A'], ['pb', 'pdu', 760, 170, 'PDU-B|Nguồn B'], ['ac', 'precisionCooling', 760, 280, 'CRAC|Lạnh chính xác'], ['tp', 'temperatureSensor', 760, 380, 'TEMP|Cảnh báo > 27 °C'], ['kv', 'kvm', 760, 470, 'KVM'],
-  ], [['core', 'tor', { ...FO, label: '2 × 10G' }], ['pa', 'h1', { dash: 'dot', label: 'Nguồn A' }], ['pb', 'h2', { dash: 'dot', label: 'Nguồn B' }], ['tp', 'ac', { dash: 'dot' }], ['kv', 'st', { dash: 'dot' }]]),
+    zone('ra', 40, 20, 290, 650, 'RACK A · MẠNG · 42U', GRAY), zone('rb', 380, 20, 290, 650, 'RACK B · MÁY CHỦ · 42U', GRAY),
+    ['pp', 'patchPanel', 150, 60, 'PP-01|U42 · cáp về các tầng'], ['acc', 'switch', 146, 190, 'SW-ACC|U40'], ['core', 'l3switch', 146, 320, 'SW-CORE|U38'], ['fw', 'firewall', 152, 450, 'FW|U36'], ['ua', 'ups', 150, 575, 'UPS-A|U1–U4'],
+    ['tor', 'switch', 490, 60, 'SW-TOR|U42'], ['h1', 'server', 420, 190, 'ESXi-01|U30–U31'], ['h2', 'server', 590, 320, 'ESXi-02|U28–U29'], ['st', 'nasArray', 494, 450, 'STORAGE|U10–U13'], ['ub', 'ups', 494, 575, 'UPS-B|U1–U4'],
+    ['pa', 'pdu', 760, 60, 'PDU-A|Lấy từ UPS-A'], ['pb', 'pdu', 760, 190, 'PDU-B|Lấy từ UPS-B'], ['ac', 'precisionCooling', 760, 320, 'CRAC|Lạnh chính xác'], ['tp', 'temperatureSensor', 760, 450, 'TEMP|Cảnh báo > 27 °C'], ['kv', 'kvm', 760, 575, 'KVM'],
+  ], [['pp', 'acc', 'Dây nhảy'], ['acc', 'core'], ['core', 'fw'], ['core', 'tor', { ...FO, label: '2 × 10G' }], ['tor', 'h1'], ['tor', 'h2'], ['tor', 'st', 'iSCSI'], ['pa', 'h1', { dash: 'dot', label: 'Nguồn A' }], ['pb', 'h1', { dash: 'dot' }], ['pa', 'h2', { dash: 'dot' }], ['pb', 'h2', { dash: 'dot', label: 'Nguồn B' }], ['tp', 'ac', { dash: 'dot' }], ['kv', 'h2', { dash: 'dot' }]]),
   G(GP, 'phys-floor', 'Mặt bằng cáp · MDF và IDF các tầng', 'Cabling plan · MDF and IDFs', [
     plan(960, 30, ['MDF: phòng kỹ thuật chính, nơi cáp nhà mạng đi vào', 'IDF: tủ tầng, mỗi tầng một tủ', 'Trục đứng: cáp quang OM4, mỗi tầng 2 đôi sợi (1 dự phòng)', 'Cáp ngang: Cat6, tối đa 90 m + 10 m dây nhảy', 'Số ổ tường trùng số cổng trên patch panel', 'AP lấy nguồn PoE qua chính cáp ngang', 'Phòng kỹ thuật khoá, có điều hoà và UPS']),
-    zone('z3', 30, 20, 880, 145, 'TẦNG 3 · IDF-3', GRAY), zone('z2', 30, 180, 880, 145, 'TẦNG 2 · IDF-2', GRAY), zone('z1', 30, 340, 880, 170, 'TẦNG 1 · MDF', ORANGE),
-    ['p3', 'pc', 60, 65, 'PC-T3|Ổ tường T3-017'], ['i3', 'switch', 240, 65, 'SW-T3|48 cổng PoE'], ['pp3', 'patchPanel', 440, 65, 'PP-T3|48 cổng'], ['a3', 'ap', 660, 65, 'AP-T3|Ổ trần T3-A02'],
-    ['p2', 'pc', 60, 225, 'PC-T2|Ổ tường T2-009'], ['i2', 'switch', 240, 225, 'SW-T2|48 cổng PoE'], ['pp2', 'patchPanel', 440, 225, 'PP-T2|48 cổng'], ['a2', 'ap', 660, 225, 'AP-T2|Ổ trần T2-A01'],
-    ['isp', 'cloud', 40, 390, 'NHÀ MẠNG|Cáp quang vào toà nhà'], ['fw', 'firewall', 250, 400, 'FW'], ['core', 'l3switch', 470, 400, 'SW-CORE|MDF'], ['srv', 'server', 700, 395, 'SRV|Phòng máy chủ'],
+    zone('z3', 30, 20, 880, 230, 'TẦNG 3 · IDF-3', GRAY), zone('z2', 30, 265, 880, 230, 'TẦNG 2 · IDF-2', GRAY), zone('z1', 30, 510, 880, 150, 'TẦNG 1 · MDF', ORANGE),
+    ['i3', 'switch', 160, 105, 'SW-T3|48 cổng PoE'], ['pp3', 'patchPanel', 400, 105, 'PP-T3|48 cổng'], ['p3', 'pc', 730, 45, 'PC-T3|Ổ tường T3-017'], ['a3', 'ap', 730, 155, 'AP-T3|Ổ trần T3-A02'],
+    ['i2', 'switch', 160, 350, 'SW-T2|48 cổng PoE'], ['pp2', 'patchPanel', 400, 350, 'PP-T2|48 cổng'], ['p2', 'pc', 730, 290, 'PC-T2|Ổ tường T2-009'], ['a2', 'ap', 730, 400, 'AP-T2|Ổ trần T2-A01'],
+    ['isp', 'cloud', 780, 555, 'NHÀ MẠNG|Cáp quang vào toà nhà'], ['fw', 'firewall', 610, 565, 'FW'], ['core', 'l3switch', 300, 565, 'SW-CORE|MDF'], ['srv', 'server', 80, 560, 'SRV|Phòng máy chủ'],
   ], [['isp', 'fw', FO], ['fw', 'core'], ['core', 'srv'], ['core', 'i3', { ...FO, label: 'Trục đứng' }], ['core', 'i2', FO],
-    ['i3', 'pp3', { label: 'Dây nhảy' }], ['pp3', 'a3', { label: 'Cáp ngang ≤ 90 m' }], ['i3', 'p3'], ['i2', 'pp2'], ['pp2', 'a2'], ['i2', 'p2']]),
+    ['i3', 'pp3', 'Dây nhảy'], ['pp3', 'p3', 'Cáp ngang ≤ 90 m'], ['pp3', 'a3'], ['i2', 'pp2'], ['pp2', 'p2', 'Cáp ngang ≤ 90 m'], ['pp2', 'a2']]),
   G(GP, 'phys-oob', 'Quản trị ngoài băng · console server', 'Out-of-band management', [
     plan(960, 30, ['Đường quản trị tách khỏi mạng người dùng', 'Console server nối cổng serial của từng thiết bị', 'Mạng chính chết vẫn vào được qua 4G', 'Cổng mgmt của thiết bị nằm trong VRF riêng', 'Mọi phiên đi qua jump host, có ghi lại thao tác', 'Dùng khi nâng cấp IOS, khôi phục mật khẩu, cấu hình sai']),
     ['r', 'router', 40, 30, 'R-EDGE'], ['fw', 'firewall', 42, 155, 'FW'], ['core', 'l3switch', 36, 280, 'SW-CORE'], ['acc', 'switch', 36, 410, 'SW-ACC'],
@@ -1452,6 +1533,7 @@ TEMPLATES.push(
     ['e1', 'router', 190, 150, 'PE1|VRF A, VRF B'], ['e2', 'router', 190, 330, 'PE2|VRF B'], ['e3', 'router', 750, 150, 'PE3|VRF A'], ['e4', 'router', 750, 330, 'PE4|VRF B'],
     ['c1', 'router', 10, 60, 'CE-A1|Khách A · HQ'], ['c2', 'router', 10, 420, 'CE-B1|Khách B · HQ'], ['c3', 'router', 900, 60, 'CE-A2|Khách A · CN'], ['c4', 'router', 900, 420, 'CE-B2|Khách B · CN'],
   ], [['p1', 'p2', FO], ['p3', 'p4', FO], ['p1', 'p3', FO], ['p2', 'p4', FO], ['e1', 'p1', FO], ['e2', 'p3', FO], ['e3', 'p2', FO], ['e4', 'p4', FO],
+    ['e1', 'p3', { ...FO, dash: 'dash' }], ['e2', 'p1', { ...FO, dash: 'dash' }], ['e3', 'p4', { ...FO, dash: 'dash' }], ['e4', 'p2', { ...FO, dash: 'dash' }],
     ['rr', 'p1', { dash: 'dot' }], ['rr', 'p2', { dash: 'dot' }], ['c1', 'e1'], ['c2', 'e2'], ['c3', 'e3'], ['c4', 'e4']]),
   G(GW, 'sp-ftth', 'Nhà mạng · FTTH GPON', 'Service provider · FTTH GPON', [
     plan(1000, 30, ['GPON: một sợi quang chia tối đa 64 thuê bao, xa 20 km', 'Xuống 2,5 Gb/s (1490 nm), lên 1,25 Gb/s (1310 nm)', 'Chiều lên chia khe thời gian, OLT cấp phát cho từng ONT', 'Splitter thụ động, không cần nguồn điện', 'Mỗi dịch vụ một VLAN: Internet, IPTV, thoại', 'BNG kết thúc PPPoE, cấp IP, áp tốc độ theo gói cước', 'Thiếu IPv4 công khai thì dùng CGNAT']),
@@ -1461,12 +1543,13 @@ TEMPLATES.push(
   ], [['h1', 'sp', FO], ['h2', 'sp', FO], ['h3', 'sp', FO], ['sp', 'olt', FO], ['olt', 'agg', FO], ['agg', 'bng'], ['bng', 'core'], ['core', 'net', FO], ['bng', 'rad'], ['agg', 'tv']]),
   // ----- Doanh nghiệp
   G(GE, 'ent-bank', 'Ngân hàng · chi nhánh và ATM', 'Bank · branch and ATM', [
-    plan(960, 30, ['Hai nhà mạng MPLS độc lập, hai router ở mỗi đầu', 'Giao dịch vẫn mã hoá IPsec dù đi trên MPLS', 'ATM ở VLAN riêng, chỉ nói chuyện với hệ thống thẻ ở DC', 'Mã PIN mã hoá ngay tại bàn phím ATM, chỉ HSM giải được', 'Vùng dữ liệu thẻ tách riêng theo PCI DSS', 'Đứt một đường WAN: chuyển đường dưới 1 phút', 'Mọi thay đổi cấu hình qua quy trình duyệt, có ghi log']),
-    zone('zd', 20, 30, 300, 480, 'TRUNG TÂM DỮ LIỆU'), zone('zb', 620, 30, 300, 480, 'CHI NHÁNH', GREEN),
-    ['cb', 'database', 50, 90, 'CORE BANKING'], ['hsm', 'hsm', 50, 250, 'HSM|Khoá mã hoá PIN'], ['fw', 'firewall', 210, 170, 'FW-DC|Active/Standby'], ['r', 'router', 208, 380, 'R-DC|Hai nhà mạng'],
-    ['m1', 'mplsCloud', 430, 110, 'MPLS-A'], ['m2', 'mplsCloud', 430, 380, 'MPLS-B'],
-    ['b1', 'router', 650, 110, 'R-CN1'], ['b2', 'router', 650, 380, 'R-CN2'], ['sw', 'switch', 820, 245, 'SW-CN|VLAN giao dịch, ATM, camera'], ['gd', 'pc', 826, 90, 'PC-GDV|Giao dịch viên'], ['atm', 'atm', 824, 410, 'ATM-CN|VLAN riêng'],
-  ], [['cb', 'fw'], ['hsm', 'fw', { dash: 'dot' }], ['fw', 'r'], ['r', 'm1', FO], ['r', 'm2', FO], ['m1', 'b1', FO], ['m2', 'b2', FO], ['b1', 'sw'], ['b2', 'sw'], ['sw', 'gd'], ['sw', 'atm']]),
+    plan(1010, 30, ['Hai nhà mạng MPLS độc lập, hai router ở mỗi đầu', 'Giao dịch vẫn mã hoá IPsec dù đi trên MPLS', 'ATM ở VLAN riêng, chỉ nói chuyện với hệ thống thẻ ở DC', 'Mã PIN mã hoá ngay tại bàn phím ATM, chỉ HSM giải được', 'Vùng dữ liệu thẻ tách riêng theo PCI DSS', 'Đứt một đường WAN: chuyển đường dưới 1 phút', 'Mọi thay đổi cấu hình qua quy trình duyệt, có ghi log']),
+    zone('zd', 20, 30, 480, 480, 'TRUNG TÂM DỮ LIỆU'), zone('zb', 710, 30, 290, 480, 'CHI NHÁNH', GREEN),
+    ['cb', 'database', 50, 80, 'CORE BANKING'], ['card', 'server', 50, 240, 'CARD|Hệ thống thẻ, ATM'], ['hsm', 'hsm', 50, 400, 'HSM|Khoá mã hoá PIN'], ['sw0', 'l3switch', 170, 240, 'SW-DC'],
+    ['f1', 'firewall', 290, 120, 'FW-DC1|Active'], ['f2', 'firewall', 290, 370, 'FW-DC2|Standby'], ['r1', 'router', 420, 120, 'R-DC1'], ['r2', 'router', 420, 370, 'R-DC2'],
+    ['m1', 'mplsCloud', 580, 120, 'MPLS-A'], ['m2', 'mplsCloud', 580, 370, 'MPLS-B'],
+    ['b1', 'router', 740, 120, 'R-CN1|HSRP Active'], ['b2', 'router', 740, 370, 'R-CN2|HSRP Standby'], ['sw', 'switch', 890, 245, 'SW-CN|3 VLAN riêng'], ['gd', 'pc', 896, 80, 'PC-GDV|Giao dịch viên'], ['atm', 'atm', 894, 410, 'ATM-CN|VLAN riêng'],
+  ], [['cb', 'sw0'], ['card', 'sw0'], ['hsm', 'sw0'], ['sw0', 'f1'], ['sw0', 'f2'], ['f1', 'f2', { label: 'HA', dash: 'dash' }], ['f1', 'r1'], ['f2', 'r2'], ['r1', 'm1', FO], ['r2', 'm2', FO], ['m1', 'b1', FO], ['m2', 'b2', FO], ['b1', 'sw'], ['b2', 'sw'], ['sw', 'gd'], ['sw', 'atm']]),
   G(GE, 'ent-multitenant', 'Toà nhà văn phòng cho thuê', 'Multi-tenant office building', [
     plan(960, 30, ['Toà nhà cấp Internet và trục cáp; khách thuê tự quản mạng bên trong', 'Mỗi khách một VLAN và VRF riêng, không định tuyến qua nhau', 'Khách thuê đặt firewall riêng sau điểm bàn giao', 'Băng thông cam kết theo hợp đồng, giới hạn tại core', 'Wi-Fi sảnh, camera, thang máy của toà nhà ở VLAN riêng', 'Phòng MDF khoá; chỉ kỹ thuật toà nhà được vào']),
     zone('ta', 20, 350, 290, 170, 'CÔNG TY A · VLAN 110'), zone('tb', 330, 350, 290, 170, 'CÔNG TY B · VLAN 120', GREEN), zone('tc', 640, 350, 290, 170, 'CÔNG TY C · VLAN 130', ORANGE),
@@ -1476,9 +1559,9 @@ TEMPLATES.push(
   // ----- Hệ thống & dịch vụ
   G(GY, 'sys-pki', 'PKI hai tầng · Root CA và Issuing CA', 'Two-tier PKI', [
     plan(960, 30, ['Root CA: tắt máy, không nối mạng, chỉ bật để ký CA cấp dưới', 'Issuing CA: cấp chứng chỉ hằng ngày, tự động theo template', 'Thu hồi: công bố CRL hoặc trả lời qua OCSP', 'Máy trạm tin Root CA nhờ Group Policy', 'Thời hạn: Root 20 năm, Issuing 10 năm, máy và người 1–2 năm', 'Mất khoá riêng của Root CA là phải dựng lại toàn bộ PKI']),
-    ['root', 'server', 70, 50, 'ROOT CA|Offline, cất trong két'], ['ca', 'server', 330, 50, 'ISSUING CA|Online, join domain'], ['crl', 'webServer', 590, 55, 'CRL / OCSP|Công bố thu hồi'], ['hsm', 'hsm', 800, 55, 'HSM|Giữ khoá riêng của CA'],
+    ['root', 'server', 70, 50, 'ROOT CA|Offline, cất trong két'], ['ca', 'server', 330, 50, 'ISSUING CA|Online, join domain'], ['crl', 'webServer', 590, 55, 'CRL / OCSP|Công bố thu hồi'], ['hsm', 'hsm', 70, 190, 'HSM|Giữ khoá riêng của CA'],
     ['web', 'webServer', 60, 350, 'WEB|Chứng chỉ TLS'], ['vpn', 'vpnGateway', 240, 350, 'VPN-GW|Chứng chỉ máy'], ['wf', 'ap', 424, 352, 'AP|EAP-TLS'], ['u', 'laptop', 600, 353, 'Laptop|Chứng chỉ người dùng'], ['sc', 'mfa', 780, 350, 'Smart card|Đăng nhập'],
-  ], [['root', 'ca', { dash: 'dash', label: 'Ký một lần' }], ['ca', 'crl'], ['crl', 'hsm', { dash: 'dot' }], ['ca', 'web', { dash: 'dot' }], ['ca', 'vpn', { dash: 'dot' }], ['ca', 'wf', { dash: 'dot' }], ['ca', 'u', { dash: 'dot' }], ['ca', 'sc', { dash: 'dot' }]]),
+  ], [['root', 'ca', { dash: 'dash', label: 'Ký một lần' }], ['ca', 'crl'], ['ca', 'hsm', { dash: 'dot' }], ['ca', 'web', { dash: 'dot' }], ['ca', 'vpn', { dash: 'dot' }], ['ca', 'wf', { dash: 'dot' }], ['ca', 'u', { dash: 'dot' }], ['ca', 'sc', { dash: 'dot' }]]),
   G(GY, 'sys-email', 'Email · đường đi và các lớp lọc', 'Email flow and filtering', [
     plan(960, 30, ['MX trỏ về mail gateway, không trỏ thẳng về máy chủ hộp thư', 'SPF: IP gửi có được tên miền cho phép không', 'DKIM: chữ ký số chứng minh thư không bị sửa', 'DMARC: bảo bên nhận làm gì khi SPF, DKIM thất bại', 'Tệp đính kèm lạ được mở thử trong sandbox', 'Chỉ cho relay với người dùng đã xác thực', 'Lưu trữ thư tách khỏi hộp thư, giữ theo quy định']),
     ['snd', 'mailServer', 30, 200, 'MAIL bên gửi'], ['net', 'cloud', 190, 190, 'INTERNET'], ['dns', 'dnsServer', 210, 30, 'DNS|MX, SPF, DKIM, DMARC'],
@@ -1486,11 +1569,11 @@ TEMPLATES.push(
     ['mx', 'mailServer', 590, 200, 'MAIL SERVER|Hộp thư'], ['ar', 'nas', 590, 380, 'ARCHIVE|Lưu trữ, sao lưu'], ['pc', 'laptop', 790, 120, 'Outlook'], ['mb', 'mobile', 790, 300, 'Điện thoại'],
   ], [['snd', 'net'], ['net', 'gw', { label: 'SMTP 25' }], ['gw', 'dns', { dash: 'dot', label: 'Kiểm SPF, DKIM' }], ['gw', 'sbx', { dash: 'dot' }], ['gw', 'mx'], ['mx', 'ar'], ['mx', 'pc'], ['mx', 'mb']]),
   G(GY, 'sys-monitoring', 'Giám sát hạ tầng · SNMP, agent, cảnh báo', 'Infrastructure monitoring', [
-    plan(960, 30, ['Thiết bị mạng: SNMPv3 · Máy chủ: agent', 'Lấy số liệu 1–5 phút một lần; trap và syslog cho sự kiện tức thì', 'Ngưỡng dựa trên mức bình thường, có độ trễ chống báo dao động', 'Phụ thuộc: router chết thì không báo 50 máy sau nó', 'Không ai nhận trong 15 phút thì leo thang', 'Giữ số liệu chi tiết 30 ngày, số liệu gộp 1 năm', 'Giám sát cả chính hệ thống giám sát']),
+    plan(960, 30, ['Thiết bị mạng: SNMPv3 · Máy chủ: agent · Lưu lượng: NetFlow', 'Mọi thiết bị chung một nguồn giờ NTP, lệch giờ thì không ghép được log', 'Lấy số liệu 1–5 phút một lần; trap và syslog cho sự kiện tức thì', 'Ngưỡng dựa trên mức bình thường, có độ trễ chống báo dao động', 'Phụ thuộc: router chết thì không báo 50 máy sau nó', 'Không ai nhận trong 15 phút thì leo thang', 'Giữ số liệu chi tiết 30 ngày, số liệu gộp 1 năm', 'Giám sát cả chính hệ thống giám sát']),
     ['sw', 'switch', 40, 30, 'SW|SNMPv3'], ['fw', 'firewall', 46, 150, 'FW|SNMP, syslog'], ['lx', 'server', 54, 270, 'Linux|Agent'], ['wn', 'virtualMachine', 44, 400, 'Windows|Agent'],
-    ['mon', 'monitor', 330, 210, 'MÁY CHỦ GIÁM SÁT|Zabbix, PRTG'], ['px', 'monitor', 330, 400, 'PROXY|Thu ở chi nhánh'],
+    ['mon', 'monitor', 330, 210, 'MÁY CHỦ GIÁM SÁT|Zabbix, PRTG'], ['px', 'monitor', 330, 400, 'PROXY|Thu ở chi nhánh'], ['lg', 'logging', 330, 50, 'SYSLOG / NETFLOW|Log và lưu lượng'], ['ntp', 'server', 338, -110, 'NTP|Giờ chuẩn'], ['j', 'bastion', 790, 210, 'JUMP|Vào xử lý thiết bị'],
     ['db', 'timeSeriesDb', 570, 60, 'DB|Lịch sử, xu hướng'], ['da', 'dashboard', 570, 210, 'DASHBOARD'], ['al', 'alert', 570, 370, 'CẢNH BÁO'], ['oc', 'onCall', 790, 370, 'TRỰC|Telegram, email, SMS'],
-  ], [['sw', 'mon'], ['fw', 'mon'], ['lx', 'mon'], ['wn', 'px'], ['px', 'mon', { dash: 'dash' }], ['mon', 'db'], ['mon', 'da'], ['mon', 'al'], ['al', 'oc', { label: 'Leo thang' }]]),
+  ], [['sw', 'lg', { dash: 'dot', label: 'NetFlow' }], ['fw', 'lg', { dash: 'dot', label: 'Syslog' }], ['ntp', 'lg', { dash: 'dot' }], ['lg', 'da', { dash: 'dot' }], ['oc', 'j', { dash: 'dot' }], ['sw', 'mon'], ['fw', 'mon'], ['lx', 'mon'], ['wn', 'px'], ['px', 'mon', { dash: 'dash' }], ['mon', 'db'], ['mon', 'da'], ['mon', 'al'], ['al', 'oc', { label: 'Leo thang' }]]),
   G(GY, 'sys-vsphere', 'Cụm ảo hoá · 3 host, lưu trữ chung', 'Virtualization cluster', [
     plan(960, 30, ['Mỗi host 2 uplink vào 2 switch khác nhau', 'Tách VLAN: quản trị, vMotion, lưu trữ, máy ảo', 'HA: host chết thì máy ảo bật lại trên host khác', 'DRS: tự cân tải bằng vMotion', 'N+1: 3 host nhưng chỉ dùng tối đa khoảng 66% tài nguyên', 'vCenter hỏng thì máy ảo vẫn chạy, chỉ mất quản lý tập trung', 'Datastore dùng chung để vMotion và HA hoạt động']),
     ['t1', 'switch', 150, 30, 'SW-TOR1'], ['t2', 'switch', 450, 30, 'SW-TOR2'], ['vc', 'virtualMachine', 760, 30, 'vCENTER|Quản lý cụm'],
@@ -1498,6 +1581,16 @@ TEMPLATES.push(
     ['st', 'nasArray', 310, 420, 'STORAGE DÙNG CHUNG|2 controller'], ['bk', 'backupServer', 610, 420, 'BACKUP'],
   ], [['t1', 't2', { label: 'MLAG', width: 4 }], ['t1', 'h1'], ['t1', 'h2'], ['t1', 'h3', { dash: 'dash' }], ['t2', 'h1', { dash: 'dash' }], ['t2', 'h2', { dash: 'dash' }], ['t2', 'h3'], ['t2', 'vc'],
     ['h1', 'st', FO], ['h2', 'st', FO], ['h3', 'st', FO], ['st', 'bk', { dash: 'dot' }]]),
+  // Phòng máy chủ công ty vừa: mỗi host, tủ đĩa và máy sao lưu đều cắm vào cả hai switch.
+  G(GY, 'sys-server-room', 'Phòng máy chủ công ty vừa', 'Mid-size company server room', [
+    plan(1000, 30, ['VLAN 10 · Quản trị, iLO / iDRAC · 10.10.10.0/24', 'VLAN 20 · Di chuyển máy ảo (vMotion) · 10.10.20.0/24', 'VLAN 30 · iSCSI · 10.10.30.0/24, MTU 9000, không gateway', 'VLAN 40 · Máy ảo nghiệp vụ · 10.10.40.0/24', 'VLAN 50 · Sao lưu · 10.10.50.0/24', 'Mỗi host 2 nguồn: một vào UPS-A, một vào UPS-B', 'Cổng iLO / iDRAC vào switch riêng: mạng chính chết vẫn bật máy được', 'Mất điện lâu: UPS báo qua mạng để tắt máy ảo, rồi tắt host', '3 host nhưng chỉ dùng khoảng 66%, chết 1 host vẫn đủ chạy', 'Bản sao lưu: thêm một bản ngoài site, một bản không sửa được']),
+    ['core', 'l3switch', 442, 0, 'CORE STACK|Gateway các VLAN'], ['st', 'nasArray', 50, 0, 'SAN / NAS|iSCSI, 2 controller'], ['bk', 'backupServer', 850, 0, 'BACKUP|Tách khỏi domain'],
+    ['t1', 'switch', 250, 150, 'SW-TOR1|10G'], ['t2', 'switch', 636, 150, 'SW-TOR2|10G'],
+    ['h1', 'server', 150, 330, 'HOST-1|VMware / Proxmox'], ['h2', 'server', 450, 330, 'HOST-2|VMware / Proxmox'], ['h3', 'server', 750, 330, 'HOST-3|VMware / Proxmox'],
+    ['ms', 'switch', 442, 510, 'SW-MGMT|iLO / iDRAC, UPS'], ['ua', 'ups', 150, 510, 'UPS-A|Nguồn A'], ['ub', 'ups', 750, 510, 'UPS-B|Nguồn B'],
+  ], [['core', 't1', FO], ['core', 't2', FO], ['t1', 't2', { label: 'MLAG', width: 4 }], ['st', 't1', FO], ['st', 't2', { ...FO, dash: 'dash' }], ['bk', 't2'], ['bk', 't1', { dash: 'dash' }],
+    ['t1', 'h1'], ['t1', 'h2'], ['t1', 'h3', { dash: 'dash' }], ['t2', 'h1', { dash: 'dash' }], ['t2', 'h2', { dash: 'dash' }], ['t2', 'h3'],
+    ['h1', 'ms'], ['h2', 'ms'], ['h3', 'ms'], ['ua', 'ms'], ['ub', 'ms']]),
   // ----- Bảo mật
   G(GS, 'sec-nac', 'NAC · 802.1X, gán VLAN theo thiết bị', 'NAC · 802.1X and dynamic VLAN', [
     plan(960, 30, ['802.1X: xác thực xong cổng mới mở', 'MAB cho thiết bị không có supplicant, gán VLAN hẹp', 'Posture: kiểm antivirus và bản vá trước khi cho vào', 'RADIUS trả về VLAN hoặc ACL theo nhóm người dùng', 'Triển khai dần: chỉ theo dõi → hạn chế nhẹ → đóng hẳn', 'Mất hết RADIUS: cổng rơi vào VLAN tới hạn']),
@@ -1526,7 +1619,7 @@ TEMPLATES.push(
     ['c', 'clusterBoundary', 160, 110, { w: 720, h: 320, label: 'Cluster' }],
     ['adm', 'developer', 30, 10, 'kubectl'], ['lb', 'loadBalancer', 480, 10, 'API VIP|Cổng 6443'], ['u', 'user', 30, 460, 'Người dùng'], ['ig', 'ingressController', 480, 460, 'INGRESS'],
     ['m1', 'node', 240, 150, 'CP-1|apiserver, etcd'], ['m2', 'node', 480, 150, 'CP-2|apiserver, etcd'], ['m3', 'node', 720, 150, 'CP-3|apiserver, etcd'],
-    ['w1', 'node', 240, 320, 'WORKER-1'], ['w2', 'node', 480, 320, 'WORKER-2'], ['w3', 'node', 720, 320, 'WORKER-3'],
+    ['w1', 'node', 360, 320, 'WORKER-1'], ['w2', 'node', 600, 320, 'WORKER-2'], ['w3', 'node', 810, 320, 'WORKER-3'],
   ], [['adm', 'lb'], ['lb', 'm1'], ['lb', 'm2'], ['lb', 'm3'], ['m1', 'm2', { dash: 'dot', label: 'etcd' }], ['m2', 'm3', { dash: 'dot', label: 'etcd' }],
-    ['w1', 'm1', { dash: 'dash' }], ['w2', 'm2', { dash: 'dash' }], ['w3', 'm3', { dash: 'dash' }], ['ig', 'w1'], ['ig', 'w2'], ['ig', 'w3'], ['u', 'ig']]),
+    ['w1', 'lb', { dash: 'dash', label: 'kubelet' }], ['w2', 'lb', { dash: 'dash' }], ['w3', 'lb', { dash: 'dash' }], ['ig', 'w1'], ['ig', 'w2'], ['ig', 'w3'], ['u', 'ig']]),
 );
