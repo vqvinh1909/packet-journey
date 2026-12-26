@@ -29,16 +29,10 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   }
   if(!pages.length) pages=[{name:'Page-1',json:D.exportJson(dg)}];
   if(!initial&&pages[pageIndex]?.json)try{dg=D.importJson(pages[pageIndex].json)}catch{}
-  const arrowsMigrated=load('diagram-arrowheads-v1',false), savedEdgeStyle=load('diagram-edge',null);
-  let edgeStyle=savedEdgeStyle||{style:'straight',dash:'solid',arrowA:true,arrowB:true};
-  if(!arrowsMigrated){
-    const addBidirectionalArrows=(d)=>{for(const e of d.edges)if(!e.arrowA&&!e.arrowB){e.arrowA=true;e.arrowB=true;}return d;};
-    dg=addBidirectionalArrows(dg);
-    pages=pages.map(p=>{try{return {...p,json:D.exportJson(addBidirectionalArrows(D.importJson(p.json)))}}catch{return p;}});
-    pages[pageIndex]={...pages[pageIndex],json:D.exportJson(dg)};save('diagram-pages',pages);save('diagram',JSON.parse(D.exportJson(dg)));
-    if(!savedEdgeStyle||(!savedEdgeStyle.arrowA&&!savedEdgeStyle.arrowB))edgeStyle={...edgeStyle,arrowA:true,arrowB:true};
-    save('diagram-edge',edgeStyle);save('diagram-arrowheads-v1',true);
-  }
+  let edgeStyle=load('diagram-edge',null)||{style:'straight',dash:'solid',arrowA:false,arrowB:false};
+  // Dây mạng không có chiều. Bản cũ tự bật mũi tên hai đầu cho dây mới: tắt một lần, sơ đồ đã vẽ giữ nguyên.
+  if(!load('diagram-arrowheads-v2',false)&&edgeStyle.arrowA&&edgeStyle.arrowB){edgeStyle={...edgeStyle,arrowA:false,arrowB:false,arrowAType:'none',arrowBType:'none'};save('diagram-edge',edgeStyle);}
+  save('diagram-arrowheads-v2',true);
   let hist = D.createHistory();
   const packsMigrated = load('diagram-packs-v2', false);
   const packs = packsMigrated ? load('diagram-packs', ALL_DIAGRAM_PACKS) : ALL_DIAGRAM_PACKS;
@@ -50,29 +44,22 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   root.innerHTML =
     `<div class="dg-top">` +
     `<span class="dg-title">✏️ Vẽ mạng</span><nav class="dg-menubar">` +
-    `<details><summary>Tệp</summary><div><button data-act="new">Sơ đồ mới</button><button data-act="open">Mở JSON…</button><button data-act="open-drawio">Mở draw.io…</button><button data-act="save">Lưu trong trình duyệt</button><button data-act="versions">Lịch sử phiên bản…</button><button data-act="export-png">Xuất PNG</button><button data-act="export-svg">Xuất SVG</button><button data-act="print">In / lưu PDF…</button></div></details>` +
-    `<details><summary>Sửa</summary><div><button data-act="undo">Hoàn tác</button><button data-act="redo">Làm lại</button><button data-act="cut">Cắt</button><button data-act="copy">Sao chép</button><button data-act="paste">Dán</button><button data-act="copy-style">Sao chép định dạng</button><button data-act="paste-style">Dán định dạng</button><button data-act="find-replace">Tìm / thay chữ…</button><button data-act="legend">Tạo bảng chú giải</button><button data-act="del">Xoá</button><button data-act="all">Chọn tất cả</button></div></details>` +
-    `<details><summary>Xem</summary><div><button data-act="zin">Phóng to</button><button data-act="zout">Thu nhỏ</button><button data-act="fit">Vừa khung</button><button data-act="dark">Sáng / tối</button><button data-act="fullscreen">Toàn màn hình</button></div></details>` +
-    `<details><summary>Sắp xếp</summary><div><button data-act="front">Đưa lên trên cùng</button><button data-act="back">Đưa xuống dưới cùng</button><button data-act="group">Nhóm</button><button data-act="ungroup">Bỏ nhóm</button><button data-act="lock">Khoá / mở khoá</button></div></details>` +
-    `<details><summary>Lớp</summary><div><button data-act="layer-create">Tạo lớp</button><button data-act="layer-assign">Chuyển hình chọn vào lớp</button><button data-act="layer-visible">Ẩn / hiện lớp</button><button data-act="layer-lock">Khoá / mở khoá lớp</button></div></details>` +
-    `<details><summary>Trợ giúp</summary><div class="dg-help">Kéo từ chấm xanh để nối dây.<br>Nháy đúp dây để thêm điểm uốn.<br>Kéo đầu dây để nối lại.<br>Ctrl+Z / Ctrl+Y: hoàn tác / làm lại.<br>F11: toàn màn hình.</div></details></nav>` +
-    `<button data-act="new" title="Sơ đồ mới">📄 Mới</button><button data-act="open" title="Mở file sơ đồ (.json)">📂 Mở</button>` +
+    `<details><summary>Tệp</summary><div><button data-act="new">Sơ đồ mới</button><button data-act="open">Mở file sơ đồ (.json)…</button><button data-act="open-drawio">Mở draw.io…</button><button data-act="save">Lưu trong trình duyệt</button><button data-act="versions">Lịch sử phiên bản…</button><button data-act="print">In / lưu PDF…</button></div></details>` +
+    `<details><summary>Sửa</summary><div><button data-act="cut">Cắt</button><button data-act="copy">Sao chép</button><button data-act="paste">Dán</button><button data-act="dup">Nhân bản</button><button data-act="copy-style">Sao chép định dạng</button><button data-act="paste-style">Dán định dạng</button><button data-act="find-replace">Tìm / thay chữ…</button><button data-act="legend">Tạo bảng chú giải</button><button data-act="all">Chọn tất cả</button></div></details>` +
+    `<details><summary>Xem</summary><div><label class="dg-chk"><input type="checkbox" id="dg-grid"> Lưới</label><label class="dg-chk"><input type="checkbox" id="dg-snap"> Bắt dính</label><label class="dg-chk"><input type="checkbox" id="dg-vports"> Tên cổng</label><label class="dg-chk"><input type="checkbox" id="dg-vsubs"> Dòng phụ (IP, vai trò)</label><hr><button data-act="dark">Sáng / tối</button><button data-act="fullscreen">Toàn màn hình (F11)</button></div></details>` +
+    `<details><summary>Sắp xếp</summary><div><button data-align="auto-layered">Tự sắp xếp · phân lớp</button><button data-align="auto-tree">Tự sắp xếp · cây</button><button data-align="auto-grid">Tự sắp xếp · lưới</button><hr><button data-align="left">Căn trái</button><button data-align="center">Căn giữa theo cột</button><button data-align="right">Căn phải</button><button data-align="top">Căn trên</button><button data-align="middle">Căn giữa theo hàng</button><button data-align="bottom">Căn dưới</button><button data-align="dh">Dàn đều ngang</button><button data-align="dv">Dàn đều dọc</button><hr><button data-act="front">Đưa lên trên cùng</button><button data-act="back">Đưa xuống dưới cùng</button><button data-act="group">Nhóm</button><button data-act="ungroup">Bỏ nhóm</button><button data-act="lock">Khoá / mở khoá</button></div></details>` +
+    `<details><summary>Lớp</summary><div><button data-act="layer-assign">Chuyển hình chọn vào lớp…</button><button data-act="layer-visible">Ẩn / hiện lớp…</button><button data-act="layer-lock">Khoá / mở khoá lớp…</button></div></details>` +
+    `<details><summary>Trợ giúp</summary><div class="dg-help">Kéo từ chấm xanh để nối dây.<br>Nháy đúp dây để thêm điểm uốn.<br>Kéo đầu dây để nối lại.<br>Chuột phải vào hình, dây, trang: thêm lệnh.<br>Ctrl+Z / Ctrl+Y: hoàn tác / làm lại.<br>F11: toàn màn hình.</div></details></nav>` +
     `<select id="dg-tpl" title="Mẫu sơ đồ"><option value="">📐 Mẫu…</option>${[...new Set(D.TEMPLATES.map((t) => t.group))].map((g) => `<optgroup label="${esc(g)}">${D.TEMPLATES.filter((t) => t.group === g).map((t) => `<option value="${t.id}">${esc(t.vi)}</option>`).join('')}</optgroup>`).join('')}</select>` +
     `<select id="dg-exp" title="Xuất sơ đồ"><option value="">⬇ Xuất…</option><option value="png">Ảnh PNG</option><option value="svg">Ảnh SVG</option><option value="json">File sơ đồ (.json)</option><option value="drawio">File draw.io (.drawio)</option></select>` +
-    (onToWorkspace ? `<button data-act="workspace" title="Tạo mạng trống trong workspace từ sơ đồ này">🧱 Mở trong workspace</button>` : '') +
+    (onToWorkspace ? `<button data-act="workspace" title="Tạo mạng trống trong workspace từ sơ đồ này">🧱 Mở thành lab</button>` : '') +
+    `<button data-act="check" id="dg-check" title="Soi lỗi khai báo: trùng IP, sai subnet, quá số cổng, VLAN lệch…">Kiểm tra mạng</button>` +
     `<span class="dg-sep"></span>` +
-    `<button data-act="undo" title="Hoàn tác (Ctrl+Z)">↶</button><button data-act="redo" title="Làm lại (Ctrl+Y)">↷</button>` +
-    `<span class="dg-sep"></span>` +
-    `<button data-act="copy" title="Sao chép (Ctrl+C)">⧉</button><button data-act="paste" title="Dán (Ctrl+V)">📋</button><button data-act="dup" title="Nhân bản (Ctrl+D)">⎘</button><button data-act="del" title="Xoá (Delete)">🗑</button>` +
-    `<span class="dg-sep"></span>` +
-    `<button data-act="front" title="Đưa lên trên cùng (Ctrl+Shift+])">⬆</button><button data-act="back" title="Đưa xuống dưới cùng (Ctrl+Shift+[)">⬇</button>` +
-    `<select id="dg-align" title="Căn lề / dàn đều / tự sắp xếp"><option value="">⫷ Căn…</option><option value="left">Căn trái</option><option value="center">Căn giữa (dọc)</option><option value="right">Căn phải</option><option value="top">Căn trên</option><option value="middle">Căn giữa (ngang)</option><option value="bottom">Căn dưới</option><option value="dh">Dàn đều ngang</option><option value="dv">Dàn đều dọc</option><option value="auto-layered">Tự sắp xếp · phân lớp</option><option value="auto-tree">Tự sắp xếp · cây</option><option value="auto-grid">Tự sắp xếp · lưới</option></select>` +
-    `<button data-act="group" title="Nhóm (Ctrl+G)">▣ Nhóm</button><button data-act="ungroup" title="Bỏ nhóm (Ctrl+Shift+G)">▢</button><button data-act="lock" title="Khoá / mở khoá vị trí">🔒</button>` +
-    `<span class="dg-sep"></span>` +
-    `<label class="dg-chk"><input type="checkbox" id="dg-grid"> Lưới</label><label class="dg-chk"><input type="checkbox" id="dg-snap"> Bắt dính</label>` +
+    `<button data-act="undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">↶</button><button data-act="redo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại">↷</button><button data-act="del" title="Xoá hình hoặc dây đang chọn (Delete)" aria-label="Xoá">🗑</button>` +
     `<span class="dg-grow"></span>` +
-    `<button data-act="zout" title="Thu nhỏ (Ctrl −)">−</button><span id="dg-zl" class="dg-zl"></span><button data-act="zin" title="Phóng to (Ctrl +)">+</button><button data-act="fit" title="Vừa khung (Ctrl+Shift+H)">⤢</button>` +
-    `<button data-act="close" class="dg-close" title="Đóng (sơ đồ tự lưu)">✕</button>` +
+    `<button data-act="lib" class="dg-narrow-s">▦ Hình</button><button data-act="panel" class="dg-narrow">⚙ Thuộc tính</button>` +
+    `<button data-act="zout" title="Thu nhỏ (Ctrl −)" aria-label="Thu nhỏ">−</button><span id="dg-zl" class="dg-zl"></span><button data-act="zin" title="Phóng to (Ctrl +)" aria-label="Phóng to">+</button><button data-act="fit" title="Vừa khung (Ctrl+Shift+H)">⤢ Vừa khung</button>` +
+    `<button data-act="close" class="dg-close" title="Đóng (sơ đồ tự lưu)" aria-label="Đóng">✕</button>` +
     `<input type="file" id="dg-file" accept=".json,application/json" hidden><input type="file" id="dg-drawio-file" accept=".drawio,.xml,application/xml,text/xml" hidden></div>` +
     `<div class="dg-pages" id="dg-pages"></div><div class="dg-body"><aside class="dg-lib"><input id="dg-q" placeholder="🔍 Tìm hình…" autocomplete="off"><details class="dg-packs" id="dg-packs" open><summary>▦ Bộ hình (chọn nhóm muốn xem)</summary><div>${[['net','Mạng'],['physical','Phòng máy'],['security','Bảo mật'],['devops','DevOps'],['cloud','Cloud'],['ops','Vận hành'],['app','Ứng dụng'],['basic','Cơ bản']].map(([k,v])=>`<label><input type="checkbox" data-pack="${k}"> ${v}</label>`).join('')}</div></details><div id="dg-libs"></div></aside>` +
     `<div class="dg-stage" id="dg-stage" tabindex="0"><svg class="dg-svg" id="dg-svg"><defs><filter id="dg-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity=".18"/></filter><pattern id="dg-gp" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" class="dg-g1"/></pattern><pattern id="dg-gp5" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="url(#dg-gp)"/><path d="M50 0H0V50" class="dg-g2"/></pattern></defs>` +
@@ -82,6 +69,8 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   document.body.appendChild(root);
   if (load('diagram-dark', false)) root.classList.add('dg-dark');
   const $ = (id) => root.querySelector('#' + id);
+  const layers = () => [...new Set(['Mặc định', ...dg.shapes.map((s) => s.layer || 'Mặc định')])], inLayer = (name) => dg.shapes.filter((s) => (s.layer || 'Mặc định') === name);
+  const closeMenus = (keep) => root.querySelectorAll('.dg-menubar details[open]').forEach((m) => { if (m !== keep) m.open = false; });
   const stage = $('dg-stage'), svg = $('dg-svg'), world = $('dg-world'), draw = $('dg-draw'), over = $('dg-over');
   const alive = () => document.body.contains(root);
   const snapshotTimer = setInterval(() => { if (!alive()) return clearInterval(snapshotTimer); const versions=load('diagram-versions',[]); const json=D.exportJson(dg); if(versions[0]?.json===json)return; versions.unshift({at:new Date().toISOString(),json}); save('diagram-versions',versions.slice(0,10)); },5*60*1000);
@@ -91,7 +80,38 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   function renderPages(){ $('dg-pages').innerHTML=pages.map((p,i)=>`<button class="dg-page${i===pageIndex?' active':''}" data-page="${i}">${esc(p.name)}</button>`).join('')+'<button class="dg-page-add" title="Thêm trang">＋</button>'; }
   function switchPage(i){if(i===pageIndex)return;pages[pageIndex].json=D.exportJson(dg);pageIndex=i;save('diagram-pages',pages);save('diagram-page-index',i);dg=D.importJson(pages[i].json);hist=D.createHistory();st.sel=[];renderPages();render();fit();}
   $('dg-pages').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)switchPage(+b.dataset.page);else if(e.target.closest('.dg-page-add')){pages[pageIndex].json=D.exportJson(dg);pages.push({name:`Page-${pages.length+1}`,json:D.exportJson(D.emptyDiagram())});save('diagram-pages',pages);switchPage(pages.length-1);}});
-  $('dg-pages').addEventListener('contextmenu',e=>{const b=e.target.closest('[data-page]');if(!b)return;e.preventDefault();const i=+b.dataset.page,p=pages[i],op=prompt(`Trang “${p.name}”: r đổi tên · d nhân bản · x xoá · ← / → sắp xếp`,'r');if(op==='r'){const n=prompt('Tên trang:',p.name);if(n){p.name=n;save('diagram-pages',pages);renderPages();}}else if(op==='d'){pages.splice(i+1,0,{name:p.name+' (bản sao)',json:i===pageIndex?D.exportJson(dg):p.json});save('diagram-pages',pages);switchPage(i+1);}else if((op==='←'||op==='→')&&i+(op==='→'?1:-1)>=0&&i+(op==='→'?1:-1)<pages.length){[pages[i],pages[i+(op==='→'?1:-1)]]=[pages[i+(op==='→'?1:-1)],pages[i]];const target=i+(op==='→'?1:-1);pageIndex=target;dg=D.importJson(pages[target].json);save('diagram-pages',pages);save('diagram-page-index',target);hist=D.createHistory();renderPages();render();fit();}else if(op==='x'&&pages.length>1&&confirm('Xoá trang này?')){pages.splice(i,1);const next=Math.min(pageIndex,pages.length-1);pageIndex=next;dg=D.importJson(pages[next].json);save('diagram-pages',pages);save('diagram-page-index',next);hist=D.createHistory();st.sel=[];renderPages();render();fit();}});
+  function swapPage(i, to) { [pages[i], pages[to]] = [pages[to], pages[i]]; if (pageIndex === i) pageIndex = to; else if (pageIndex === to) pageIndex = i; save('diagram-pages', pages); save('diagram-page-index', pageIndex); renderPages(); }
+  $('dg-pages').addEventListener('contextmenu', (e) => {
+    const b = e.target.closest('[data-page]'); if (!b) return;
+    e.preventDefault();
+    const i = +b.dataset.page, p = pages[i];
+    showMenu([
+      ['✏ Đổi tên', async () => { const v = await form('Đổi tên trang', [{ k: 'name', label: 'Tên trang', value: p.name }]); if (v?.name) { p.name = v.name; save('diagram-pages', pages); renderPages(); } }],
+      ['⎘ Nhân bản', () => { pages.splice(i + 1, 0, { name: p.name + ' (bản sao)', json: i === pageIndex ? D.exportJson(dg) : p.json }); if (pageIndex > i) pageIndex++; save('diagram-pages', pages); switchPage(i + 1); }],
+      ...(i > 0 ? [['← Sang trái', () => swapPage(i, i - 1)]] : []), ...(i < pages.length - 1 ? [['→ Sang phải', () => swapPage(i, i + 1)]] : []),
+      ...(pages.length > 1 ? ['-', ['🗑 Xoá trang', () => {
+        if (!confirm(`Xoá trang “${p.name}”? Không hoàn tác được.`)) return;
+        pages.splice(i, 1);
+        if (i !== pageIndex) { if (pageIndex > i) pageIndex--; save('diagram-pages', pages); save('diagram-page-index', pageIndex); renderPages(); return; }
+        pageIndex = Math.min(i, pages.length - 1); dg = D.importJson(pages[pageIndex].json); save('diagram-pages', pages); save('diagram-page-index', pageIndex); hist = D.createHistory(); st.sel = []; renderPages(); render(); fit();
+      }, 'danger']] : []),
+    ], e.clientX, e.clientY);
+  });
+  /** Hộp nhập liệu thay cho prompt(): trả { khoá: giá trị } hoặc null khi huỷ. */
+  function form(title, fields, ok = 'Đồng ý') {
+    return new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'ws-dlg-back';
+      back.innerHTML = `<form class="ws-dlg" role="dialog" aria-label="${esc(title)}"><b>${esc(title)}</b>${fields.map((f) => `<label>${esc(f.label)}${f.options ? `<select name="${f.k}">${f.options.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}">${esc(t)}</option>`; }).join('')}</select>` : `<input name="${f.k}" value="${esc(f.value || '')}" placeholder="${esc(f.hint || '')}" autocomplete="off">`}</label>`).join('')}<div class="ws-dlg-b"><button type="button">Huỷ</button><button type="submit">${esc(ok)}</button></div></form>`;
+      const f = back.firstChild, end = (v) => { back.remove(); stage.focus(); resolve(v); };
+      f.onsubmit = (e) => { e.preventDefault(); end(Object.fromEntries(new FormData(f))); };
+      f.querySelector('button[type=button]').onclick = () => end(null);
+      back.onpointerdown = (e) => { if (e.target === back) end(null); };
+      back.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') end(null); };
+      root.appendChild(back);
+      const first = f.querySelector('input, select'); first.focus(); first.select?.();
+    });
+  }
   const mut = (fn) => { const r = hist.track(dg, fn); persist(); return r; };
   const sel = () => st.sel.map((id) => D.shapeOf(dg, id) || D.edgeOf(dg, id)).filter(Boolean);
   const edgeSvg = (e) => D.edgeSvg(dg, e, st.vlan ? { color: D.edgeVlans(dg, e).includes(st.vlan) ? '#eab308' : '#c5ccd6' } : {});
@@ -109,12 +129,14 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   const sn = (v) => (st.snap ? Math.round(v / D.GRID) * D.GRID : Math.round(v));
   function zoomAt(f, cx, cy) {
     const v = st.view, k = Math.max(0.2, Math.min(4, v.k * f));
+    st.auto = false;
     v.x = cx - ((cx - v.x) * k) / v.k; v.y = cy - ((cy - v.y) * k) / v.k; v.k = k;
     applyView();
   }
   function focusShape(s) { const r=stage.getBoundingClientRect(); st.view.x=r.width/2-(s.x+s.w/2)*st.view.k; st.view.y=r.height/2-(s.y+s.h/2)*st.view.k; applyView(); }
   function fit() {
     const r = stage.getBoundingClientRect(), b = D.bounds(dg, 40);
+    st.auto = true; // đang vừa khung: đổi cỡ cửa sổ thì vừa khung lại
     const k = Math.max(0.2, Math.min(2, Math.min(r.width / b.w, r.height / b.h)));
     st.view = { k, x: (r.width - b.w * k) / 2 - b.x * k, y: (r.height - b.h * k) / 2 - b.y * k };
     applyView();
@@ -135,13 +157,13 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   }
   $('dg-mini').onpointerdown = (e) => e.stopPropagation();
   $('dg-mini').onclick = (e) => { const r = $('dg-mini').getBoundingClientRect(), b = D.bounds(dg, 10), x = b.x + (e.clientX - r.left) / r.width * b.w, y = b.y + (e.clientY - r.top) / r.height * b.h, sr = stage.getBoundingClientRect(); st.view.x = sr.width / 2 - x * st.view.k; st.view.y = sr.height / 2 - y * st.view.k; applyView(); };
-  const onResize = () => { updateRulers(); updateMini(); };
+  const onResize = () => { if (st.auto) fit(); else { updateRulers(); updateMini(); } };
   window.addEventListener('resize', onResize);
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
     const r = stage.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
-    else { st.view.x -= e.shiftKey ? e.deltaY : e.deltaX; st.view.y -= e.shiftKey ? 0 : e.deltaY; applyView(); }
+    else { st.auto = false; st.view.x -= e.shiftKey ? e.deltaY : e.deltaX; st.view.y -= e.shiftKey ? 0 : e.deltaY; applyView(); }
   }, { passive: false });
 
   // ---------------------------------------------------------------- vẽ
@@ -181,7 +203,8 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   }
   function status() {
     const n = dg.shapes.length, m = dg.edges.length, k = st.sel.length;
-    $('dg-status').textContent = `${n} hình · ${m} dây${k ? ` · đang chọn ${k}` : ''} — Kéo hình từ thư viện · rê lên hình rồi kéo chấm xanh để nối dây · nháy đúp để sửa chữ · chuột phải: menu · Ctrl+lăn: phóng to`;
+    $('dg-status').textContent = `${n} hình · ${m} dây${k ? ` · đang chọn ${k}` : ''} · kéo chấm xanh để nối dây, nháy đúp để sửa chữ, chuột phải để mở menu`;
+    clearTimeout(status.t); status.t = setTimeout(() => { if (!alive()) return; const w = D.validateNetwork(dg).length, b = $('dg-check'); b.textContent = w ? `⚠ ${w} cảnh báo` : '✓ Kiểm tra mạng'; b.classList.toggle('warn', !!w); }, 300);
   }
 
   // ---------------------------------------------------------------- thư viện hình
@@ -201,7 +224,7 @@ export function openDiagram(initial = null, onToWorkspace = null) {
       return `<details class="dg-lg" open><summary class="dg-lh">${title}</summary><div class="dg-items">${makeItems(items)}</div></details>`;
     }).join('') || '<div class="dg-none">Không có hình nào khớp.</div>';
     $('dg-libs').querySelectorAll('.dg-li').forEach((b) => {
-      b.onclick = () => addAt(b.dataset.t, viewCenter());
+      b.onclick = () => { addAt(b.dataset.t, viewCenter()); root.classList.remove('show-lib'); };
       b.ondragstart = (e) => { e.dataTransfer.setData('text/x-dg', b.dataset.t); e.dataTransfer.effectAllowed = 'copy'; };
     });
     $('dg-libs').querySelectorAll('[data-fav]').forEach((b) => { b.onclick = () => { const t = b.dataset.fav; st.favorites = st.favorites.includes(t) ? st.favorites.filter((x) => x !== t) : [...st.favorites, t]; save('diagram-favorites', st.favorites); renderLib(); }; });
@@ -238,7 +261,7 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     if (!st.sel.includes(id)) setSel([id]);
     if (D.shapeOf(dg, id)) dragStart(p);
   });
-  stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touchPoints.size===2){gestureEpoch++;for(const cancel of [...activeTracks])cancel();const [a,b]=[...touchPoints.values()],r=stage.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),cx,cy,k:st.view.k,x:st.view.x,y:st.view.y};pinching=true;st.rubber=null;st.drag=false;st.wire=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+  stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touchPoints.size===2){gestureEpoch++;for(const cancel of [...activeTracks])cancel();const [a,b]=[...touchPoints.values()],r=stage.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),cx,cy,k:st.view.k,x:st.view.x,y:st.view.y};pinching=true;st.auto=false;st.rubber=null;st.drag=false;st.wire=false;e.preventDefault();e.stopImmediatePropagation();}},true);
   stage.addEventListener('pointermove',e=>{if(!touchPoints.has(e.pointerId))return;touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pinching||touchPoints.size<2)return;const [a,b]=[...touchPoints.values()],r=stage.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top,d=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),k=Math.max(.2,Math.min(4,pinch.k*d/pinch.distance));st.view={k,x:cx-(pinch.cx-pinch.x)*k/pinch.k,y:cy-(pinch.cy-pinch.y)*k/pinch.k};applyView();e.preventDefault();e.stopImmediatePropagation();},true);
   stage.addEventListener('pointerup',e=>{touchPoints.delete(e.pointerId);if(pinching){if(touchPoints.size<2){pinching=false;pinch=null;}e.preventDefault();e.stopImmediatePropagation();}},true);
   stage.addEventListener('pointermove', (e) => {
@@ -262,7 +285,7 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   }
   function panStart(e) {
     const x0 = st.view.x, y0 = st.view.y, sx = e.clientX, sy = e.clientY;
-    stage.classList.add('panning');
+    stage.classList.add('panning'); st.auto = false;
     track((ev) => { st.view.x = x0 + ev.clientX - sx; st.view.y = y0 + ev.clientY - sy; applyView(); }, () => stage.classList.remove('panning'));
   }
   function rubberStart(p, add) {
@@ -394,10 +417,9 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     ta.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') finish(false); else if (e.key === 'Enter' && (e.ctrlKey || !e.shiftKey) && !(e.shiftKey)) { e.preventDefault(); finish(true); } };
     void r;
   }
-  function editEdgeLabel(id) {
-    const e = D.edgeOf(dg, id);
-    const v = prompt('Nhãn của dây (để trống = không có nhãn):', e.label);
-    if (v != null) mut(() => D.update(dg, id, { label: v }));
+  async function editEdgeLabel(id) {
+    const v = await form('Nhãn của dây', [{ k: 'label', label: 'Để trống nếu không cần nhãn', value: D.edgeOf(dg, id).label }]);
+    if (v && D.edgeOf(dg, id)) mut(() => D.update(dg, id, { label: v.label }));
     render();
   }
 
@@ -407,15 +429,14 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     if (document.activeElement && f.contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return; // đang gõ trong bảng: không vẽ lại
     if (st.inspector) { renderInspector(f); return; }
     if (!items.length) {
-      f.innerHTML = `<button class="dg-wide" data-side="inspector">🧭 Network Inspector</button><div class="dg-fh">Sơ đồ</div><p class="dg-fn">Chưa chọn gì. Bấm vào hình hoặc dây để chỉnh màu, nét, chữ…</p>` +
+      f.innerHTML = `<div class="dg-fh">Sơ đồ</div><p class="dg-fn">Chưa chọn gì. Bấm vào hình hoặc dây để chỉnh màu, nét, chữ…</p>` +
         `<div class="dg-fh">Kiểu dây mới</div>` + edgeStyleFields(st.edgeStyle, 'def') +
         `<div class="dg-fh">Phím tắt</div><ul class="dg-keys"><li><b>Delete</b> xoá · <b>Ctrl+Z / Y</b> hoàn tác / làm lại</li><li><b>Ctrl+C / X / V / D</b> chép / cắt / dán / nhân bản</li><li><b>Ctrl+A</b> chọn hết · <b>Ctrl+G</b> nhóm · <b>Ctrl+Shift+G</b> bỏ nhóm</li><li><b>Mũi tên</b> dời 1px (Shift: 10px) · <b>F2</b> sửa chữ</li><li><b>Space + kéo</b> / chuột giữa: kéo khung nhìn · <b>Ctrl+lăn</b> phóng to</li><li><b>Shift</b> khi kéo tay nắm thiết bị: giữ tỉ lệ</li></ul>`;
       bindEdgeStyle(f, st.edgeStyle, (patch) => { Object.assign(st.edgeStyle, patch); save('diagram-edge', st.edgeStyle); });
-      bindInspector(f);
       return;
     }
     const edges = items.filter((x) => x.a), shapes = items.filter((x) => !x.a);
-    let html = `<button class="dg-wide" data-side="inspector">🧭 Network Inspector</button>`;
+    let html = '';
     if (shapes.length) {
       const s = shapes[0], one = shapes.length === 1, dev = D.isDevice(s);
       html += `<div class="dg-fh">${one ? esc(D.SHAPES[s.t].vi) : `${shapes.length} hình`}</div>` +
@@ -435,7 +456,6 @@ export function openDiagram(initial = null, onToWorkspace = null) {
         `<button data-act="setdef" class="dg-wide">Dùng kiểu này cho dây mới</button>`;
     }
     f.innerHTML = html;
-    bindInspector(f);
     f.querySelectorAll('[data-rack-delta]').forEach((b)=>{b.onclick=()=>{const rack=shapes[0];if(!rack||rack.t!=='rack')return;mut(()=>{D.update(dg,rack.id,{rackUnits:Math.max(1,Math.min(42,(+rack.rackUnits||12)+(+b.dataset.rackDelta)))});D.fitRack(dg,rack.id);});render();};});
     const shapeIds = shapes.map((s) => s.id), edgeIds = edges.map((e) => e.id);
     f.querySelectorAll('[data-k]').forEach((inp) => {
@@ -455,7 +475,6 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     const sd = f.querySelector('[data-act=setdef]');
     if (sd) sd.onclick = () => { const e = edges[0]; st.edgeStyle = { style: e.style, dash: e.dash, cable: e.cable, arrowB: e.arrowB, arrowA: e.arrowA, arrowAType: D.edgeArrowType(e,'A'), arrowBType: D.edgeArrowType(e,'B'), color: e.color, width: e.width }; save('diagram-edge', st.edgeStyle); status(); };
   }
-  function bindInspector(f) { f.querySelector('[data-side=inspector]')?.addEventListener('click', () => { st.inspector = true; renderFmt(); }); }
   function focusItem(id) {
     const s = D.shapeOf(dg, id), e = D.edgeOf(dg, id);
     if (!s && !e) return;
@@ -466,12 +485,12 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   function renderInspector(f) {
     const devices = dg.shapes.filter(D.isDevice), vlans = [...new Set(dg.edges.flatMap((e) => D.edgeVlans(dg, e)))].sort((a, b) => +a - +b), warnings = D.validateNetwork(dg);
     const rows = devices.map((s) => {
-      const links = dg.edges.filter((e) => e.a === s.id || e.b === s.id), used = new Set(links.map((e) => e.a === s.id ? e.la : e.lb).filter(Boolean));
-      const capacity = s.ports?.length || (s.t === 'switch' || s.t === 'l3switch' ? 24 : s.t === 'router' ? 2 : 1);
-      return `<button class="dg-ins-row" data-focus="${s.id}"><b>${esc(s.label)}</b><span>${links.length} dùng · ${Math.max(0, capacity - links.length)} trống (${capacity} cổng)</span><small>${esc(s.meta?.mgmtIp || s.sub || 'Chưa có IP')}</small></button>`;
+      const links = dg.edges.filter((e) => e.a === s.id || e.b === s.id);
+      const { used: wired, limit } = D.portUsage(dg, s);
+      return `<button class="dg-ins-row" data-focus="${s.id}"><b>${esc(s.label)}</b><span>${limit ? `${wired} / ${limit} cổng đang dùng` : `${links.length} dây`}</span><small>${esc(s.meta?.mgmtIp || s.sub || 'Chưa có IP')}</small></button>`;
     }).join('');
     const edgeRows = dg.edges.map((e) => `<button class="dg-ins-row" data-focus="${e.id}"><b>${esc(D.shapeOf(dg,e.a)?.label)} ↔ ${esc(D.shapeOf(dg,e.b)?.label)}</b><span>${esc([e.la,e.lb].filter(Boolean).join(' / ') || 'Chưa đặt tên cổng')}</span><small>${esc([e.cable,e.speed,e.mode,e.vlans && `VLAN ${e.vlans}`].filter(Boolean).join(' · '))}</small></button>`).join('');
-    f.innerHTML = `<button class="dg-wide" data-side="back">← Định dạng</button><div class="dg-fh">Network Inspector</div><label>Làm nổi VLAN<select id="dg-vlan"><option value="">Tất cả VLAN</option>${vlans.map((v) => `<option value="${esc(v)}"${st.vlan === v ? ' selected' : ''}>VLAN ${esc(v)}</option>`).join('')}</select></label><div class="dg-fh">Thiết bị (${devices.length})</div>${rows || '<p class="dg-fn">Chưa có thiết bị.</p>'}<div class="dg-fh">Liên kết (${dg.edges.length})</div>${edgeRows || '<p class="dg-fn">Chưa có dây.</p>'}<div class="dg-fh">Cảnh báo khai báo (${warnings.length})</div>${warnings.length ? warnings.map((w) => `<button class="dg-warning" data-focus="${w.ids[0]}">⚠ ${esc(w.message)}</button>`).join('') : '<p class="dg-fn">Không phát hiện vấn đề.</p>'}`;
+    f.innerHTML = `<button class="dg-wide" data-side="back">← Định dạng</button><div class="dg-fh">Cảnh báo (${warnings.length})</div>${warnings.length ? warnings.map((w) => `<button class="dg-warning" data-focus="${w.ids[0]}">⚠ ${esc(w.message)}</button>`).join('') : '<p class="dg-fn">✓ Không thấy lỗi khai báo. Công cụ này chỉ soi IP, VLAN, cổng và tốc độ đã ghi, không chạy thử mạng.</p>'}<label>Làm nổi VLAN<select id="dg-vlan"><option value="">Tất cả VLAN</option>${vlans.map((v) => `<option value="${esc(v)}"${st.vlan === v ? ' selected' : ''}>VLAN ${esc(v)}</option>`).join('')}</select></label><div class="dg-fh">Thiết bị (${devices.length})</div>${rows || '<p class="dg-fn">Chưa có thiết bị.</p>'}<div class="dg-fh">Liên kết (${dg.edges.length})</div>${edgeRows || '<p class="dg-fn">Chưa có dây.</p>'}`;
     f.querySelector('[data-side=back]').onclick = () => { st.inspector = false; renderFmt(); };
     f.querySelector('#dg-vlan').onchange = (e) => { st.vlan = e.target.value; render(); };
     f.querySelectorAll('[data-focus]').forEach((b) => { b.onclick = () => focusItem(b.dataset.focus); });
@@ -535,17 +554,26 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     group: () => { if (selShapes().length < 2) return; mut(() => D.group(dg, st.sel)); render(); },
     ungroup: () => { mut(() => D.ungroup(dg, st.sel)); render(); },
     lock: () => { const ss = selShapes(); if (!ss.length) return; const v = !ss.every((s) => s.locked); mut(() => { for (const s of ss) D.update(dg, s.id, { locked: v }); }); render(); },
+    check: () => { const open = !st.inspector || (!root.classList.contains('show-fmt') && getComputedStyle($('dg-fmt')).display === 'none'); st.inspector = open; root.classList.toggle('show-fmt', open); root.classList.remove('show-lib'); renderFmt(); },
+    panel: () => { root.classList.toggle('show-fmt'); root.classList.remove('show-lib'); },
+    lib: () => { root.classList.toggle('show-lib'); root.classList.remove('show-fmt'); },
     all: () => { st.sel = dg.shapes.map((s) => s.id); render(); },
     'copy-style': () => { const s = selShapes()[0]; if (s) styleClipboard = Object.fromEntries(['fill','stroke','sw','dash','radius','fs','color','bold','italic','shadow','op'].filter((k) => s[k] !== undefined).map((k) => [k,s[k]])); },
     'paste-style': () => { if (!styleClipboard || !selShapes().length) return; mut(() => selShapes().forEach((s) => D.update(dg,s.id,styleClipboard))); render(); },
-    'layer-create': () => { const name=prompt('Tên lớp mới:','Lớp mới'); if(!name)return; const current=[...new Set(dg.shapes.map(s=>s.layer||'Mặc định'))]; if(current.includes(name))return alert('Tên lớp đã tồn tại.'); const ids=selShapes().map(s=>s.id); if(ids.length)mut(()=>ids.forEach(id=>D.update(dg,id,{layer:name}))); else save('diagram-layers', [...new Set([...load('diagram-layers',[]),name])]); render(); },
-    'layer-assign': () => { const ss=selShapes(); if(!ss.length)return; const layers=[...new Set([...load('diagram-layers',[]),...dg.shapes.map(s=>s.layer||'Mặc định')])]; const name=prompt('Chuyển hình chọn vào lớp:\n'+layers.join(', '),layers[0]); if(!name)return; save('diagram-layers',[...new Set([...layers,name])]); mut(()=>ss.forEach(s=>D.update(dg,s.id,{layer:name}))); render(); },
-    'layer-visible': () => { const layers=[...new Set(dg.shapes.map(s=>s.layer||'Mặc định'))]; const name=prompt('Ẩn / hiện lớp nào?\n'+layers.join(', '),layers[0]); if(!name)return; const hide=dg.shapes.filter(s=>(s.layer||'Mặc định')===name).some(s=>!s.hidden); mut(()=>dg.shapes.filter(s=>(s.layer||'Mặc định')===name).forEach(s=>D.update(dg,s.id,{hidden:hide}))); render(); },
-    'layer-lock': () => { const layers=[...new Set(dg.shapes.map(s=>s.layer||'Mặc định'))]; const name=prompt('Khoá / mở khoá lớp nào?\n'+layers.join(', '),layers[0]); if(!name)return; const ss=dg.shapes.filter(s=>(s.layer||'Mặc định')===name), lock=!ss.every(s=>s.locked); mut(()=>ss.forEach(s=>D.update(dg,s.id,{locked:lock}))); render(); },
-    versions: () => { const versions=load('diagram-versions',[]); if(!versions.length){alert('Chưa có bản sao tự động. Sơ đồ được chụp mỗi 5 phút khi đang mở.');return;} const menu=versions.map((v,i)=>`${i+1}. ${new Date(v.at).toLocaleString('vi-VN')}`).join('\n'); const choice=prompt('Chọn số phiên bản cần khôi phục:\n'+menu,'1'); if(choice==null)return; const v=versions[+choice-1]; if(!v)return alert('Số phiên bản không hợp lệ.'); if(!confirm('Khôi phục bản này? Trạng thái hiện tại sẽ được lưu vào lịch sử trước.'))return; const current=D.exportJson(dg); versions.unshift({at:new Date().toISOString(),json:current}); save('diagram-versions',versions.slice(0,10)); mut(()=>Object.assign(dg,D.importJson(v.json))); st.sel=[]; render(); fit(); },
-    'find-replace': () => { const q = prompt('Tìm chữ trong tên hình:'); if (q == null || !q) return; const matches = dg.shapes.filter((s) => `${s.label}\n${s.sub}`.toLocaleLowerCase().includes(q.toLocaleLowerCase())); if (!matches.length) { alert('Không tìm thấy.'); return; } st.sel = [matches[0].id]; focusShape(matches[0]); render(); const replacement = prompt(`Tìm thấy ${matches.length} hình. Thay “${q}” bằng:`, q); if (replacement == null) return; mut(() => matches.forEach((s) => D.update(dg,s.id,{ label: s.label.split(q).join(replacement), sub: s.sub.split(q).join(replacement) }))); render(); },
+    'layer-assign': async () => { const ids = selShapes().map((s) => s.id); if (!ids.length) return alert('Chọn hình trước, rồi chuyển vào lớp.'); const v = await form('Chuyển hình chọn vào lớp', [{ k: 'name', label: 'Lớp có sẵn', options: layers() }, { k: 'fresh', label: 'Hoặc tạo lớp mới', hint: 'vd: Tầng 2' }]); if (!v) return; const layer = v.fresh.trim() || v.name; mut(() => ids.forEach((id) => D.update(dg, id, { layer }))); render(); },
+    'layer-visible': async () => { const v = await form('Ẩn / hiện lớp', [{ k: 'name', label: 'Lớp', options: layers() }]); if (!v) return; const ss = inLayer(v.name), hidden = ss.some((s) => !s.hidden); mut(() => ss.forEach((s) => D.update(dg, s.id, { hidden }))); render(); },
+    'layer-lock': async () => { const v = await form('Khoá / mở khoá lớp', [{ k: 'name', label: 'Lớp', options: layers() }]); if (!v) return; const ss = inLayer(v.name), locked = !ss.every((s) => s.locked); mut(() => ss.forEach((s) => D.update(dg, s.id, { locked }))); render(); },
+    versions: async () => { const versions = load('diagram-versions', []); if (!versions.length) return alert('Chưa có bản sao tự động. Sơ đồ được chụp mỗi 5 phút khi đang mở.'); const c = await form('Khôi phục phiên bản', [{ k: 'i', label: 'Bản hiện tại được cất vào lịch sử trước khi thay', options: versions.map((v, i) => [i, new Date(v.at).toLocaleString('vi-VN')]) }], 'Khôi phục'); if (!c) return; const v = versions[+c.i]; versions.unshift({ at: new Date().toISOString(), json: D.exportJson(dg) }); save('diagram-versions', versions.slice(0, 10)); mut(() => Object.assign(dg, D.importJson(v.json))); st.sel = []; render(); fit(); },
+    'find-replace': async () => {
+      const v = await form('Tìm / thay chữ trong tên hình', [{ k: 'q', label: 'Tìm' }, { k: 'to', label: 'Thay bằng (để trống = chỉ tìm)' }], 'Tìm'); if (!v?.q) return;
+      const matches = dg.shapes.filter((s) => `${s.label}\n${s.sub}`.toLocaleLowerCase().includes(v.q.toLocaleLowerCase()));
+      if (!matches.length) return alert('Không tìm thấy.');
+      // Tìm không phân biệt hoa thường nên thay cũng vậy.
+      if (v.to) { const re = new RegExp(v.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); mut(() => matches.forEach((s) => D.update(dg, s.id, { label: s.label.replace(re, () => v.to), sub: s.sub.replace(re, () => v.to) }))); }
+      st.sel = matches.map((s) => s.id); focusShape(matches[0]); render();
+    },
     legend: () => { const types = [...new Set(dg.shapes.map((s) => s.t))], cables = [...new Set(dg.edges.map((e) => e.cable || 'ethernet'))]; const lines = ['CHÚ GIẢI', ...types.map((t) => `■ ${D.SHAPES[t]?.vi || t}`), ...cables.map((c) => `━ Cáp ${c}`)]; const b = D.bounds(dg,30); const id = mut(() => { const s=D.addShape(dg,'note',b.x,b.y+b.h+20,{label:lines.join('\n'),w:200,h:Math.max(100,lines.length*22)}); return s.id; }); st.sel=[id]; render(); },
-    print: () => { const project=prompt('Tên dự án / sơ đồ:','Sơ đồ mạng'); if(project==null)return; const author=prompt('Người vẽ:',''); if(author==null)return; const paper=prompt('Khổ giấy: nhập A4 hoặc A3','A4'); if(paper==null)return; const size=paper.trim().toUpperCase()==='A3'?'A3':'A4',orientation=confirm('OK: in ngang · Cancel: in dọc')?'landscape':'portrait'; let title=$('dg-print-title'); if(!title){title=document.createElement('div');title.id='dg-print-title';title.className='dg-print-title';stage.prepend(title);} title.textContent=`${project} · ${author||'—'} · ${new Date().toLocaleDateString('vi-VN')} · v1`; const page=document.createElement('style'); page.textContent=`@media print{@page{size:${size} ${orientation}}}`; document.head.appendChild(page); document.body.classList.add('dg-printing'); window.addEventListener('afterprint',()=>{document.body.classList.remove('dg-printing'); title.remove(); page.remove();},{once:true}); window.print(); },
+    print: async () => { const v = await form('In sơ đồ', [{ k: 'project', label: 'Tên dự án / sơ đồ', value: 'Sơ đồ mạng' }, { k: 'author', label: 'Người vẽ' }, { k: 'size', label: 'Khổ giấy', options: ['A4', 'A3'] }, { k: 'orientation', label: 'Hướng giấy', options: [['landscape', 'Ngang'], ['portrait', 'Dọc']] }], 'In'); if (!v) return; const { project, author, size, orientation } = v; let title=$('dg-print-title'); if(!title){title=document.createElement('div');title.id='dg-print-title';title.className='dg-print-title';stage.prepend(title);} title.textContent=`${project} · ${author||'—'} · ${new Date().toLocaleDateString('vi-VN')} · v1`; const page=document.createElement('style'); page.textContent=`@media print{@page{size:${size} ${orientation}}}`; document.head.appendChild(page); document.body.classList.add('dg-printing'); window.addEventListener('afterprint',()=>{document.body.classList.remove('dg-printing'); title.remove(); page.remove();},{once:true}); window.print(); },
     zin: () => { const r = stage.getBoundingClientRect(); zoomAt(1.2, r.width / 2, r.height / 2); },
     zout: () => { const r = stage.getBoundingClientRect(); zoomAt(1 / 1.2, r.width / 2, r.height / 2); },
     z100: () => { st.view.k = 1; applyView(); },
@@ -557,15 +585,16 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     workspace: () => { if (!onToWorkspace) return; try { if (onToWorkspace(D.exportJson(dg)) === false) return; } catch (err) { alert(`Không chuyển được sang workspace: ${err.message}`); return; } disposeActiveDiagram?.(); root.remove(); },
     close: () => { save('diagram', JSON.parse(D.exportJson(dg))); disposeActiveDiagram?.(); root.remove(); },
   };
-  root.querySelector('.dg-top').addEventListener('click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a && ACT[a]) { ACT[a](); if (e.target.closest('.dg-menubar')) root.querySelectorAll('.dg-menubar details').forEach((m) => { m.open = false; }); } });
+  root.querySelector('.dg-top').addEventListener('click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a && ACT[a]) { ACT[a](); closeMenus(); } });
   $('dg-tpl').onchange = (e) => { const t = D.TEMPLATES.find((x) => x.id === e.target.value); e.target.value = ''; if (!t || (dg.shapes.length && !confirm(`Thay sơ đồ hiện tại bằng mẫu "${t.vi}"? (Có thể ↶ Hoàn tác)`))) return; mut(() => Object.assign(dg, t.build())); st.sel = []; render(); fit(); };
-  $('dg-align').onchange = (e) => {
-    const v = e.target.value; e.target.value = '';
-    const ids = selShapes().map((s) => s.id);
-    if (!v || (!v.startsWith('auto-') && ids.length < 2)) return;
-    mut(() => v.startsWith('auto-') ? D.autoLayout(dg, ids.length ? ids : dg.shapes.map((s) => s.id), v.slice(5)) : v === 'dh' ? D.distribute(dg, ids, 'h') : v === 'dv' ? D.distribute(dg, ids, 'v') : D.align(dg, ids, v));
+  root.querySelectorAll('[data-align]').forEach((b) => { b.onclick = () => {
+    const v = b.dataset.align, ids = selShapes().map((s) => s.id), auto = v.startsWith('auto-');
+    closeMenus();
+    if (!auto && ids.length < 2) return alert('Chọn ít nhất 2 hình để căn hoặc dàn đều.');
+    mut(() => auto ? D.autoLayout(dg, ids.length ? ids : dg.shapes.map((s) => s.id), v.slice(5)) : v === 'dh' ? D.distribute(dg, ids, 'h') : v === 'dv' ? D.distribute(dg, ids, 'v') : D.align(dg, ids, v));
     render();
-  };
+    if (auto) fit();
+  }; });
   $('dg-exp').onchange = async (e) => { const v = e.target.value; e.target.value = ''; if (v) await exportAs(v); };
   // File 1 trang: thay trang đang mở, hoàn tác được. File nhiều trang: thay cả bộ trang nên phải hỏi trước.
   function openPages(list) {
@@ -589,6 +618,9 @@ export function openDiagram(initial = null, onToWorkspace = null) {
   $('dg-grid').checked = st.grid; $('dg-snap').checked = st.snap;
   $('dg-grid').onchange = (e) => { st.grid = e.target.checked; save('diagram-grid', st.grid); render(); };
   $('dg-snap').onchange = (e) => { st.snap = e.target.checked; save('diagram-snap', st.snap); };
+  // Bớt chữ khi muốn nhìn riêng hình nối; chỉ ẩn trên màn hình, ảnh xuất vẫn đủ.
+  for (const [id, cls] of [['dg-vports', 'hide-ports'], ['dg-vsubs', 'hide-subs']]) $(id).onchange = (e) => root.classList.toggle(cls, !e.target.checked);
+  $('dg-vports').checked = $('dg-vsubs').checked = true;
 
   function download(blob, name) {
     const a = document.createElement('a');
@@ -633,15 +665,19 @@ export function openDiagram(initial = null, onToWorkspace = null) {
       ...(clipboard ? [['📋 Dán vào đây', () => { const c0 = clipboard.shapes; const mx = Math.min(...c0.map((s) => s.x)), my = Math.min(...c0.map((s) => s.y)); const ids = mut(() => D.paste(dg, clipboard, Math.round(at.x - mx), Math.round(at.y - my))); st.sel = ids; render(); }]] : []),
       ['＋ Thêm chữ', () => addAt('text', at)], ['＋ Thêm vùng / khung', () => addAt('zone', at)], '-', ['☐ Chọn tất cả (Ctrl+A)', ACT.all], ['⤢ Vừa khung', fit],
     ];
+    showMenu(items, e.clientX, e.clientY);
+  });
+  function showMenu(items, x, y) {
+    closeMenu();
     const m = document.createElement('div');
     m.className = 'dg-menu';
     m.innerHTML = items.map((it, i) => (it === '-' ? '<hr>' : `<button data-i="${i}"${it[2] ? ' class="danger"' : ''}>${esc(it[0])}</button>`)).join('');
     root.appendChild(m);
     const r = root.getBoundingClientRect();
-    m.style.left = Math.min(e.clientX - r.left, r.width - m.offsetWidth - 6) + 'px';
-    m.style.top = Math.min(e.clientY - r.top, r.height - m.offsetHeight - 6) + 'px';
+    m.style.left = Math.min(x - r.left, r.width - m.offsetWidth - 6) + 'px';
+    m.style.top = Math.min(y - r.top, r.height - m.offsetHeight - 6) + 'px';
     m.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; closeMenu(); items[+b.dataset.i][1](); };
-  });
+  }
   function setEdge(patch, swap) {
     const es = sel().filter((x) => x.a);
     mut(() => { for (const e of es) { if (swap) Object.assign(e, patch); else D.update(dg, e.id, patch); } });
@@ -685,10 +721,10 @@ export function openDiagram(initial = null, onToWorkspace = null) {
     if (disposeActiveDiagram === dispose) disposeActiveDiagram = null;
   };
   disposeActiveDiagram = dispose;
-  root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.dg-menu')) closeMenu(); }, true);
+  root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.dg-menu')) closeMenu(); closeMenus(e.target.closest('.dg-menubar details')); }, true);
 
   save('diagram-pages',pages); save('diagram-page-index',pageIndex); renderPages();
   renderLib();
   render();
-  if (!load('diagram-view', null)) fit();
+  fit();
 }
