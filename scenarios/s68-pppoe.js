@@ -114,7 +114,7 @@ export function build() {
   sim.emit({ ...up, titleVi: 'IPCP: R1 xin IP bằng địa chỉ 0.0.0.0', packet: ip0, tables: state(3),
     explanationVi: 'Khác DHCP: ở PPP, một bên tự đề nghị địa chỉ, bên kia đồng ý hoặc sửa lại. Gửi 0.0.0.0 là cách nói "tôi chưa có".' });
   sim.emit({ ...down, titleVi: `IPCP Nak: "hãy dùng ${WAN.ip}"`, packet: nak, tables: state(4, [['IP trên cổng Dialer1', `${WAN.ip}/32`], ['MTU', '1492']]),
-    explanationVi: 'Nak ở đây không phải lỗi mà là gợi ý. R1 gửi lại Request với đúng IP này và BRAS trả Ack. IP có mặt nạ /32 vì đây là đường nối hai điểm. R1 tạo default route đi ra cổng Dialer1. Kiểm tra bằng show pppoe session và show ip interface brief.' });
+    explanationVi: 'Nak ở đây không phải lỗi mà là gợi ý. R1 gửi lại Request với đúng IP này và BRAS trả Ack. IP có mặt nạ /32 vì đây là đường nối hai điểm. Default route ra cổng Dialer1 không tự có: cần `ppp ipcp route default` trên Dialer1, hoặc gõ tay `ip route 0.0.0.0 0.0.0.0 Dialer1`. Quên bước này thì cổng có IP mà vẫn không ra được Internet. Kiểm tra bằng show pppoe session và show ip interface brief.' });
 
   const syn = (e, src, ttl, mss, wrap) => sim.frame([...(wrap || [eth(e[1], e[0], 0x0800)]),
     { proto: 'ipv4', fields: { src, dst: WEB, ttl, id: 0x6801, protocol: 6, flagsDF: true } },

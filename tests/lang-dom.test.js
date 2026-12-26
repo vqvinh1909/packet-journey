@@ -8,6 +8,7 @@ const { UI, RULES } = await import('../i18n/en-ui.js');
 const { DESC, STEPS, LABELS } = await import('../i18n/en-scenarios.js');
 const { GUESS } = await import('../scenarios/guess.js');
 const { SCENARIOS } = await import('../scenarios/index.js');
+const { CMDS, CMD_PAIRS, addCommands } = await import('../scenarios/commands.js');
 const VN = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 
 test('bảng tra: khoá không kèm biểu tượng đầu, bản Anh không sót tiếng Việt', () => {
@@ -51,6 +52,18 @@ test('kịch bản đã dịch từng bước thì sơ đồ và bảng thiết 
     walk(topology);
     for (const e of events) { walk(e.overlay); walk(e.tables); }
   }
+});
+
+test('bảng lệnh kiểm tra: kịch bản có thật, dòng nào cũng dịch được, gắn vào bước cuối', () => {
+  const ids = SCENARIOS.map((s) => s.meta.id.slice(0, 3));
+  for (const [id, rows] of Object.entries(CMDS)) {
+    assert.ok(ids.includes(id) && rows.length >= 2, id);
+    for (const [cmd, vi, en] of rows) assert.ok(cmd && !VN.test(cmd) && vi && en && !VN.test(en), `${id}: ${cmd}`);
+  }
+  for (const [vi, en] of CMD_PAIRS) for (const book of [undefined, LABELS]) assert.equal(toEn(vi, book), en);
+  const { meta, build } = SCENARIOS[2], { events } = build();
+  addCommands(meta.id, events);
+  assert.deepEqual(events.map((e) => !!e.tables?.cmd), events.map((_, i) => i === events.length - 1));
 });
 
 test('kịch bản tiếng Anh: đủ mô tả, khớp số bước, số lựa chọn và các con số với bản Việt', () => {

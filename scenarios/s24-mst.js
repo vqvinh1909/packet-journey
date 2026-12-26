@@ -54,7 +54,7 @@ export function build() {
   sim.emit({ kind: 'process', side: 'inspect', activeLayer: 2,
     titleVi: 'Vì sao MST?',
     explanationVi: 'PVST+ chạy một cây STP cho MỖI VLAN → nhiều VLAN thì tốn CPU/BPDU. MST (802.1s) gom nhiều VLAN vào vài INSTANCE (MSTI). ' +
-      'Các switch cùng REGION khi khớp cả 3: tên region, số revision, và digest (bảng ánh xạ VLAN→instance).',
+      'Các switch cùng REGION khi khớp cả 3: tên region, số revision, và digest (mã băm của bảng ánh xạ VLAN→instance, switch tự tính).',
     lesson: LESSON });
 
   sim.capture(mstBpdu, 'MST BPDU (version 3, 2 MSTI)');
@@ -68,21 +68,23 @@ export function build() {
     titleVi: 'MSTI 1 (VLAN 10,20): root = SW1 → chặn đoạn SW2–SW3',
     packet: mstBpdu,
     overlay: { links: { a: { cls: 'root-path', label: 'MSTI1' }, b: { cls: 'root-path', label: 'MSTI1' }, c: { cls: 'blocking', label: 'MSTI1: block' } }, badges: { sw1: 'MSTI1 root' } },
-    explanationVi: 'Instance 1 (gán VLAN 10, 20) có root là SW1. Cây của nó dùng 2 link về SW1; cổng dư trên đoạn SW2–SW3 bị chặn.',
+    explanationVi: 'Instance 1 (gán VLAN 10, 20) có root là SW1. Cây của nó dùng 2 link về SW1; cổng dư trên đoạn SW2–SW3 bị chặn. Mỗi instance bầu root riêng, theo Bridge Priority riêng của instance đó. Để SW1 thắng ở đây, gõ trên SW1: `spanning-tree mst 1 root primary`.',
     lesson: LESSON });
 
   sim.emit({ kind: 'process', side: 'inspect', activeLayer: 2,
     titleVi: 'MSTI 2 (VLAN 30,40): root = SW2 → chặn đoạn KHÁC',
     packet: mstBpdu,
     overlay: { links: { a: { cls: 'root-path', label: 'MSTI2' }, c: { cls: 'root-path', label: 'MSTI2' }, b: { cls: 'blocking', label: 'MSTI2: block' } }, badges: { sw2: 'MSTI2 root' } },
-    explanationVi: 'Instance 2 (VLAN 30, 40) có root là SW2 → cây khác, chặn cổng trên đoạn SW1–SW3. ' +
+    explanationVi: 'Instance 2 (VLAN 30, 40) có root là SW2 (gõ `spanning-tree mst 2 root primary` trên SW2) → cây khác, chặn cổng trên đoạn SW1–SW3. ' +
       'Kết quả: VLAN 10/20 đi một đường, VLAN 30/40 đi đường khác → CÂN TẢI thay vì để một link ngồi chơi.',
     lesson: LESSON });
 
   sim.emit({ kind: 'process', side: 'inspect', activeLayer: 2,
     titleVi: 'Tóm lại',
     explanationVi: 'MST = ít cây hơn (vài instance thay vì mỗi VLAN một cây) + cân tải + tương thích RSTP (hội tụ nhanh). ' +
-      'Chỉ cần 3 thứ region khớp nhau; sai một thứ là switch rơi ra region khác và coi nhau như biên.',
+      'Chỉ cần 3 thứ region khớp nhau; sai một thứ là switch rơi ra region khác và coi nhau như biên. ' +
+      'Ví dụ SW3 quên gán VLAN 20 vào instance 1: digest của nó khác, SW3 thành region riêng. SW1 và SW2 chỉ còn nói chuyện với nó qua một cây chung (CIST), nên mất cân tải trên các đường về SW3. ' +
+      'Vì vậy hãy soạn một bản cấu hình region rồi chép y hệt lên mọi switch trước khi chuyển sang MST.',
     lesson: LESSON });
 
   return sim.result();

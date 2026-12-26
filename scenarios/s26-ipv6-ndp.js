@@ -67,13 +67,14 @@ export function build() {
   sim.emit({ kind: 'transit', fromDevice: 'a', toDevice: 'b', side: 'encap', activeLayer: 3,
     titleVi: 'NS tới multicast solicited-node (không broadcast)', packet: ns,
     explanationVi: `NS gửi tới ${SNM_IP} (solicited-node multicast của ::2), MAC 33:33:ff:00:00:02, Hop Limit = 255. ` +
-      'Target = 2001:db8::2, kèm option Source Link-Layer (MAC của A). Đỡ ồn hơn broadcast ARP.',
+      'Địa chỉ này ghép từ ff02::1:ff và 24 bit cuối của IP cần hỏi, nên gần như chỉ PC-B nghe, đỡ ồn hơn broadcast ARP. Target = 2001:db8::2, kèm option Source Link-Layer (MAC của A) để B trả lời ngay. ' +
+      'Hop Limit phải đúng 255: gói đã qua một router chỉ còn 254 và bị loại, nên kẻ ở mạng khác không giả NDP được.',
     lesson: LESSON });
 
   sim.capture(na, 'ICMPv6 Neighbor Advertisement (136)');
   sim.emit({ kind: 'transit', fromDevice: 'b', toDevice: 'a', side: 'decap', activeLayer: 3,
     titleVi: 'PC-B trả Neighbor Advertisement (S=1, O=1)', packet: na,
-    explanationVi: 'PC-B đang nghe multicast solicited-node của mình → trả NA unicast: cờ Solicited=1, Override=1, Target=::2, kèm Target LLA (MAC B). PC-A có MAC B.',
+    explanationVi: 'PC-B đang nghe multicast solicited-node của mình → trả NA unicast: cờ Solicited=1, Override=1, Target=::2, kèm Target LLA (MAC B). Solicited nghĩa là trả lời cho một NS, Override cho phép ghi đè MAC cũ trong cache. PC-A có MAC B.',
     lesson: LESSON });
 
   const er = echo(128, A, B);
@@ -89,6 +90,13 @@ export function build() {
     titleVi: '✓ Echo Reply — ping IPv6 thành công', packet: ep,
     overlay: { links: { l1: { cls: 'forwarding' }, l2: { cls: 'forwarding', label: 'OK ✓' } } },
     explanationVi: 'PC-B trả Echo Reply (type 129). Ping IPv6 hoàn tất. Toàn bộ dùng ICMPv6 — cả NDP lẫn Echo đều là ICMPv6.',
+    lesson: LESSON });
+
+  sim.emit({ kind: 'process', atDevice: 'a', side: 'inspect', activeLayer: 3,
+    titleVi: 'PC-A nhớ MAC trong neighbor cache',
+    tables: { list: { title: 'Neighbor cache PC-A', cols: ['IPv6', 'MAC', 'State'], rows: [[B.ip, B.mac, 'REACHABLE']] } },
+    explanationVi: 'Giống ARP cache nhưng có trạng thái. REACHABLE: vừa xác nhận còn liên lạc được (khoảng 30 giây). Sau đó thành STALE: vẫn dùng MAC cũ, nhưng lần gửi kế tiếp sẽ chờ 5 giây (DELAY) rồi hỏi lại bằng NS unicast (PROBE). Không ai trả lời thì xoá. ' +
+      'Nhờ vậy IPv6 biết máy bên kia đã tắt sớm hơn ARP của Cisco, vốn giữ mỗi mục tới 4 giờ.',
     lesson: LESSON });
 
   return sim.result();

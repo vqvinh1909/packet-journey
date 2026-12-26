@@ -70,7 +70,7 @@ export function build() {
 
   s.go('pc', 'r1', 'Đo MTU thật: ping -f -l 1472 không qua',
     ipLayers([PC.mac, R1.mac], PC.ip, SV.ip, 1, [{ proto: 'icmp', fields: { type: 8, code: 0, identifier: 1, seq: 9, data: pingData(1472) } }], { ttl: 128, id: ++id, flagsDF: true }),
-    `Trên Windows: "ping -f -l 1472" (-f là cấm cắt, -l là số byte dữ liệu). 1472 + 8 (ICMP) + 20 (IP) = 1500. Giảm dần tới 1448 thì qua: 1448 + 28 = ${MTU}. Trên Linux dùng "ping -M do -s 1448". Con số này chính là MTU của đường đi. Phía PC không bị firewall chặn ICMP, nên PC đọc được lời báo "Packet needs to be fragmented but DF set".`, {
+    `Trên Windows: "ping -f -l 1472 ${SV.ip}" (-f là cấm cắt, -l là số byte dữ liệu). 1472 + 8 (ICMP) + 20 (IP) = 1500. Giảm dần tới 1448 thì qua: 1448 + 28 = ${MTU}. Trên Linux dùng "ping -M do -s 1448 ${SV.ip}". Phải ping đúng máy đang bị lỗi: ping một địa chỉ khác có thể đi đường khác, không qua đường hầm. Con số này chính là MTU của đường đi. Phía PC không bị firewall chặn ICMP, nên PC đọc được lời báo "Packet needs to be fragmented but DF set".`, {
       overlay: cut(['tun', 'quá MTU']), tables: seen(['ping -f -l 1472', 'không qua (1500 byte)'], ['ping -f -l 1449', 'không qua (1477 byte)'], ['ping -f -l 1448', `qua (${MTU} byte)`]) });
 
   s.at('r1', 'Sửa: R1 và R2 hạ MSS trong gói SYN đi qua',

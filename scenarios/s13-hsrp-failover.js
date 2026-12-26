@@ -83,7 +83,7 @@ export function build() {
   sim.emit({ kind: 'process', atDevice: 'r1', side: 'inspect', activeLayer: 3,
     titleVi: '💥 R1 (Active) chết',
     overlay: { links: { l1: { cls: 'blocking', label: 'DOWN ✗' }, l2: { cls: '', label: 'standby' } }, badges: { r2: 'STANDBY' } },
-    explanationVi: 'R1 hỏng/đứt link → ngừng gửi Hello. R2 chờ hết Holdtime (mặc định 10s) không nghe Hello của Active.',
+    explanationVi: 'R1 hỏng hoặc đứt link về phía LAN → ngừng gửi Hello. R2 chờ hết Holdtime (mặc định 10s) không nghe Hello của Active.',
     lesson: LESSON });
 
   const h3 = hello(R2, 16, 100, 0); // Hello, state Active (Coup chỉ dùng khi preempt)
@@ -99,7 +99,15 @@ export function build() {
     titleVi: 'Host không hề hay biết — failover trong suốt',
     overlay: { links: { l2: { cls: 'root-path', label: 'ACTIVE' } }, badges: { r2: 'ACTIVE' } },
     explanationVi: 'PC vẫn dùng đúng gateway 192.168.1.1 và MAC ảo cũ trong ARP cache → gói giờ tới R2. Không phải sửa gì trên host. ' +
-      '(Đơn giản hóa: bỏ qua timer Hello/Hold thực tế và cơ chế preempt/tracking.)',
+      '(Đơn giản hóa: bỏ qua timer Hello/Hold thực tế của HSRP.)',
+    lesson: LESSON });
+
+  sim.emit({ kind: 'process', atDevice: 'r1', side: 'inspect', activeLayer: 3,
+    titleVi: 'Còn một bẫy: R1 sống nhưng đường Internet của R1 chết',
+    overlay: { links: { l1: { cls: '', label: 'priority 90' }, l2: { cls: 'root-path', label: 'ACTIVE' } }, badges: { r1: 'STANDBY', r2: 'ACTIVE' } },
+    explanationVi: 'Cổng LAN của R1 vẫn tốt nên Hello vẫn gửi đều, R2 không lên thay, và gói của PC đi vào R1 rồi bị bỏ. ' +
+      'Cách chữa là tracking: `track 1 interface Gi0/1 line-protocol` rồi `standby 1 track 1 decrement 20`. Cổng WAN rớt thì priority của R1 còn 110 − 20 = 90, thấp hơn 100 của R2. ' +
+      'R2 phải có `standby 1 preempt` mới giành được quyền Active. Đường hỏng ở xa mà cổng vẫn up thì cho track theo dõi một phép đo IP SLA.',
     lesson: LESSON });
 
   return sim.result();

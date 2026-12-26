@@ -75,7 +75,7 @@ export function build() {
   sim.emit({ kind: 'process', atDevice: 'r1', side: 'inspect', activeLayer: 3,
     titleVi: 'R1 nghẽn: voice vào hàng ưu tiên (LLQ) đi trước', packet: voice,
     overlay: { links: { lw: { cls: 'root-path', label: 'voice ưu tiên →' } } },
-    explanationVi: 'Khi cổng WAN đầy, R1 PHÂN LOẠI theo DSCP: EF(46) → Priority Queue (Low Latency Queuing) được phục vụ trước và bảo đảm băng thông; ' +
+    explanationVi: 'Khi cổng WAN đầy, R1 PHÂN LOẠI theo DSCP: EF(46) → Priority Queue (Low Latency Queuing) được phục vụ trước. Hàng này có băng thông bảo đảm nhưng cũng có trần: khi nghẽn, phần thoại vượt mức khai trong lệnh `priority` bị bỏ, để thoại không chiếm hết chỗ của data; ' +
       'data vào hàng thường (CBWFQ), chờ tới lượt. Nhờ vậy cuộc gọi không giật dù link bận.',
     lesson: LESSON });
 

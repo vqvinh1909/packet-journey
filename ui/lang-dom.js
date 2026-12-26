@@ -2,9 +2,10 @@
 // Các bảng vẫn viết bằng tiếng Việt; chữ nào không có trong bảng tra (nội dung bài học) thì giữ nguyên.
 import { UI, RULES } from '../i18n/en-ui.js';
 import { SCENARIOS } from '../scenarios/index.js';
+import { CMD_PAIRS } from '../scenarios/commands.js';
 
 const plain = (s) => s.replace(/^[^\p{L}\p{N}]+/u, '');
-const DICT = new Map([...Object.entries(UI), ...SCENARIOS.map((s) => [plain(s.meta.titleVi), s.meta.titleEn])]);
+const DICT = new Map([...Object.entries(UI), ...SCENARIOS.map((s) => [plain(s.meta.titleVi), s.meta.titleEn]), ...CMD_PAIRS]);
 const ATTRS = ['title', 'placeholder', 'aria-label'];
 const SKIP = 'script, style, pre, code, textarea'; // chữ người dùng gõ và lệnh
 const orig = new WeakMap(); // nút chữ hoặc phần tử → chữ tiếng Việt, để đổi lại khi quay về VI

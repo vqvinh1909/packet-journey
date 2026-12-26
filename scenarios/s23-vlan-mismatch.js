@@ -54,7 +54,7 @@ export function build() {
   swmac.learn(PC1.mac, 'Fa0/1 (VLAN20)');
   sim.emit({ kind: 'transit', fromDevice: 'pc1', toDevice: 'sw', side: 'encap', activeLayer: 2,
     titleVi: 'ARP Request vào cổng Fa0/1 — thuộc VLAN 20', packet: arpReq,
-    explanationVi: 'Switch nhận khung ở Fa0/1 và gắn nó vào VLAN 20 (theo cấu hình cổng).', lesson: LESSON });
+    explanationVi: 'Switch nhận khung ở Fa0/1 và gắn nó vào VLAN 20, chỉ vì cổng được cấu hình như vậy. Switch lớp 2 không đọc IP nên không biết hai máy cùng dải. PC1 cũng không biết mình ở VLAN nào: khung nó gửi không mang nhãn.', lesson: LESSON });
 
   sim.emit({ kind: 'process', atDevice: 'sw', side: 'forward', activeLayer: 2,
     titleVi: 'Switch flood CHỈ trong VLAN 20 → PC2 (VLAN10) không nhận',
@@ -72,8 +72,26 @@ export function build() {
       correct: 1,
       explainVi: 'Đưa cổng PC1 về VLAN 10 (switchport access vlan 10). Nếu THỰC SỰ muốn 2 VLAN liên lạc thì cần inter-VLAN routing.',
     },
-    explanationVi: 'PC1 không nhận ARP Reply → ping thất bại dù IP "cùng mạng". Đây là bẫy hay gặp: nhìn IP tưởng cùng mạng nhưng L2 đã bị tách bởi VLAN. ' +
+    explanationVi: 'PC1 không nhận ARP Reply → ping thất bại dù IP "cùng mạng". Đây là bẫy hay gặp: nhìn IP tưởng cùng mạng nhưng L2 đã bị tách bởi VLAN. Nếu máy dùng DHCP, dấu hiệu là nó nhận IP của dải thuộc VLAN khác, hoặc không nhận được IP. ' +
       'KHẮC PHỤC: `interface Fa0/1 / switchport access vlan 10`.',
+    lesson: LESSON });
+
+  swmac.learn(PC1.mac, 'Fa0/1 (VLAN10)');
+  sim.capture(arpReq, 'ARP Request (sau khi sửa, VLAN 10)');
+  sim.emit({ kind: 'transit', fromDevice: 'pc1', toDevice: 'pc2', side: 'encap', activeLayer: 2,
+    titleVi: 'Sửa cổng về VLAN 10: ARP tới được PC2', packet: arpReq,
+    overlay: { links: { l1: { cls: 'forwarding', label: 'VLAN10' }, l2: { cls: 'forwarding', label: 'VLAN10' } }, badges: { pc1: 'VLAN10 ✓' } },
+    tables: { mac: { title: 'MAC table SW1', rows: swmac.snapshot() } },
+    explanationVi: 'Vẫn đúng gói ARP lúc đầu, không đổi một byte. Chỉ có cấu hình cổng Fa0/1 thay đổi, nên giờ switch đẩy broadcast ra Fa0/2.', lesson: LESSON });
+  const arpRep = sim.frame(arpFrame({ op: ARP_OP.REPLY, senderMac: PC2.mac, senderIp: PC2.ip, targetMac: PC1.mac, targetIp: PC1.ip, ethDst: PC1.mac }));
+  sim.capture(arpRep, 'ARP Reply từ PC2');
+  swmac.learn(PC2.mac, 'Fa0/2 (VLAN10)');
+  sim.emit({ kind: 'transit', fromDevice: 'pc2', toDevice: 'pc1', side: 'decap', activeLayer: 2,
+    titleVi: '✓ PC2 trả lời, ping thông', packet: arpRep,
+    overlay: { links: { l1: { cls: 'forwarding', label: 'VLAN10' }, l2: { cls: 'forwarding', label: 'OK ✓' } }, badges: { pc1: 'VLAN10 ✓' } },
+    tables: { mac: { title: 'MAC table SW1', rows: swmac.snapshot() } },
+    explanationVi: 'Bảng MAC giờ có cả 2 máy trong cùng VLAN 10. Ghi nhớ: muốn liên lạc trực tiếp thì phải cùng subnet VÀ cùng VLAN. ' +
+      'Khi cắm máy vào cổng mới, xem VLAN của cổng trước khi đổi IP trên máy.',
     lesson: LESSON });
 
   return sim.result();

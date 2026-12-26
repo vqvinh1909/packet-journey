@@ -53,7 +53,7 @@ export function build() {
   sim.capture(start, 'TACACS+ Authentication START');
   sim.emit({ kind: 'transit', fromDevice: 'r1', toDevice: 'ise', side: 'encap', activeLayer: 7,
     titleVi: 'Xác thực: R1 gửi START với tên người dùng', packet: start,
-    explanationVi: 'Quản trị viên SSH vào R1 (đường SSH đã mã hoá, s56). R1 mở TCP 49 tới máy chủ. Type 1 = Authentication, seq 1 (số lẻ = phía router). Toàn bộ thân gói đã bị che bằng khoá chung, kể cả tên người dùng.',
+    explanationVi: 'Quản trị viên SSH vào R1 (đường SSH đã mã hoá, s56). R1 mở TCP 49 tới máy chủ. Type 1 = Authentication, seq 1 (số lẻ = phía router). Toàn bộ thân gói đã bị che bằng khoá chung, kể cả tên người dùng; phần header vẫn đọc được. Cách che này dựa trên MD5, chỉ là làm rối chứ không phải mã hoá mạnh, nên hãy đặt máy chủ trong mạng quản trị riêng.',
     lesson: LESSON });
 
   const pass = a(false, 1, 4, 6, 'REPLY: PASS (đăng nhập thành công)');

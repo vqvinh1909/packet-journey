@@ -51,7 +51,7 @@ export function build() {
   sim.capture(down, '%LINK-3-UPDOWN');
   sim.emit({ kind: 'transit', fromDevice: 'r1', toDevice: 'log', side: 'encap', activeLayer: 7,
     titleVi: 'Cổng Gi0/1 rớt: gửi %LINK-3-UPDOWN (PRI 187)', packet: down, tables: inbox(['3 Error', '%LINK-3-UPDOWN Gi0/1 down']),
-    explanationVi: 'PRI = 23 (local7, mặc định của Cisco) × 8 + 3 (Error) = 187. Trong nội dung: số thứ tự, thời gian, rồi %LINK-3-UPDOWN = facility LINK, severity 3, tên sự kiện UPDOWN. Không có dấu * trước giờ, nghĩa là giờ đã đồng bộ NTP.',
+    explanationVi: 'PRI = 23 (local7, mặc định của Cisco) × 8 + 3 (Error) = 187. Trong nội dung: số thứ tự, thời gian, rồi %LINK-3-UPDOWN = facility LINK, severity 3, tên sự kiện UPDOWN. Dấu * trước giờ nghĩa là đồng hồ chưa đáng tin, dấu chấm nghĩa là đã mất đồng bộ NTP. Ở đây không có dấu nào; muốn chắc giờ lấy từ NTP thì gõ `show clock detail`.',
     lesson: LESSON });
 
   const proto = send(5, 'Nov 25 08:15:03.118: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to down');
@@ -69,7 +69,7 @@ export function build() {
       correct: 1,
       explainVi: 'warning = mức 4: gửi các log có số từ 0 tới 4. Mức 3 qua, mức 5 (Notice) bị bỏ.',
     },
-    explanationVi: 'R1 đang bật `debug ip ospf adj` nên sinh nhiều log mức 7. Với `logging trap informational` (mức 6), các log mức 7 chỉ nằm trong bộ đệm của router, không gửi lên server. Mức càng cao thì càng nhiều log và càng tốn băng thông, dung lượng lưu trữ.',
+    explanationVi: 'R1 đang bật `debug ip ospf adj` nên sinh nhiều log mức 7. Với `logging trap informational` (mức 6), các log mức 7 không gửi lên server. Chúng chỉ còn ở bộ đệm hoặc màn hình của router, nếu hai nơi đó được bật cho mức 7. Mức càng cao thì càng nhiều log và càng tốn băng thông, dung lượng lưu trữ.',
     lesson: LESSON });
 
   const cfg = send(5, 'Nov 25 08:16:40.502: %SYS-5-CONFIG_I: Configured from console by admin on vty0 (10.0.0.99)');

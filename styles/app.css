@@ -160,6 +160,7 @@ html, body {
 .dev-table h4 { margin: 0; padding: 6px 8px; background: var(--panel-2); font-size: 12px; color: var(--accent-dark); }
 .dev-table table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
 .dev-table th, .dev-table td { padding: 4px 8px; text-align: left; border-top: 1px solid var(--border); }
+.dev-table.cmds td { overflow-wrap: anywhere; } .dev-table.cmds td:first-child { width: 45%; } /* lệnh dài không tràn trên điện thoại */
 .dev-table th { color: var(--muted); font-weight: 600; }
 .dev-table tr.hl td { background: var(--accent-soft); font-weight: 700; }
 .dev-table .empty { color: var(--muted); font-style: italic; padding: 6px 8px; font-size: 12px; }
