@@ -42,6 +42,7 @@ import { labAfter } from '../lab/roadmap.js';
 import { getLab } from '../lab/labs.js';
 import { buildQuiz } from '../scenarios/quizzes.js';
 import { GUESS } from '../scenarios/guess.js';
+import { addCommands } from '../scenarios/commands.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -274,6 +275,7 @@ function loadScenario(id) {
   const sc = getScenario(id);
   state.sim = sc.build();
   for (const [i, d] of Object.entries(GUESS[id] || {})) if (state.sim.events[i] && !state.sim.events[i].decision) state.sim.events[i].decision = d;
+  addCommands(id, state.sim.events);
   useScenario(id, state.sim.events);
   state.step = 0;
   state.playing = false;

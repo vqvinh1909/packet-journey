@@ -5,6 +5,7 @@
 
 import { Sim } from '../engine/simulate.js';
 import { DHCP_MSG } from '../protocols/dhcp.js';
+import { arpFrame, ARP_OP } from './_common.js';
 
 const CLIENT = { mac: '00:1a:2b:00:00:01' };
 const SRV = { mac: '00:1a:2b:00:00:ff', ip: '192.168.1.1' };
@@ -99,7 +100,18 @@ export function build() {
   sim.emit({ kind: 'transit', fromDevice: 'srv', toDevice: 'pc', side: 'decap', activeLayer: 7,
     titleVi: 'A — Server ACK: chốt hợp đồng thuê IP',
     packet: ack,
-    explanationVi: `Server xác nhận bằng ACK (Option 53 = 5). Client nhận ${OFFERED}/24, gateway 192.168.1.1, DNS 8.8.8.8, lease 1 ngày — và bắt đầu dùng.`,
+    explanationVi: `Server xác nhận bằng ACK (Option 53 = 5). Client nhận ${OFFERED}/24, gateway 192.168.1.1, DNS 8.8.8.8, lease 1 ngày, nhưng còn một bước kiểm tra trước khi dùng.`,
+    lesson: LESSON });
+
+  // Dò trùng IP (RFC 5227) trước khi dùng
+  const probe = sim.frame(arpFrame({ op: ARP_OP.REQUEST, senderMac: CLIENT.mac, senderIp: '0.0.0.0', targetMac: '00:00:00:00:00:00', targetIp: OFFERED, ethDst: BCAST_MAC }));
+  sim.capture(probe, 'ARP Probe');
+  sim.emit({ kind: 'transit', fromDevice: 'pc', toDevice: 'srv', side: 'encap', activeLayer: 2,
+    titleVi: 'Client dò trùng: ai đang dùng IP này?',
+    packet: probe,
+    explanationVi: `Client phát ARP Probe hỏi ${OFFERED}, ghi IP nguồn 0.0.0.0 để không làm bẩn ARP cache của máy khác. ` +
+      'Không ai trả lời thì nó bắt đầu dùng IP. Nếu có máy trả lời (thường do ai đó đặt IP tĩnh trùng dải cấp), client gửi DHCPDECLINE, bỏ IP này và xin lại từ đầu. ' +
+      'Để tránh trùng, loại các IP đặt tĩnh khỏi dải cấp bằng `ip dhcp excluded-address`.',
     lesson: LESSON });
 
   // Relay note

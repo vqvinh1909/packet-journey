@@ -78,7 +78,14 @@ export function build() {
   sim.capture(fin2, 'TCP FIN,ACK (server)');
   sim.emit({ kind: 'transit', fromDevice: 'srv', toDevice: 'cli', side: 'decap', activeLayer: 4,
     titleVi: '⑤ Server ACK rồi cũng FIN', packet: fin2,
-    explanationVi: 'Server ACK = 1002 (nhận FIN client) rồi gửi FIN của mình. Client ACK lần cuối (seq 1002, ack 5002) → kết nối đóng hẳn.',
+    explanationVi: 'Server ACK = 1002: FIN cũng tốn 1 số thứ tự, giống SYN. Rồi server gửi FIN của mình để đóng chiều còn lại. Ở đây server không còn gì để gửi nên gộp ACK và FIN vào một gói; nếu còn dữ liệu, nó ACK trước, gửi nốt rồi mới FIN.',
+    lesson: LESSON });
+  const last = seg(CLI, SRV, 1002, 5002, { ack: true });
+  sim.capture(last, 'TCP ACK (đóng xong)');
+  sim.emit({ kind: 'transit', fromDevice: 'cli', toDevice: 'srv', side: 'encap', activeLayer: 4,
+    titleVi: '⑥ Client ACK lần cuối rồi chờ ở TIME_WAIT', packet: last,
+    explanationVi: 'ACK = 5002, server nhận được là đóng hẳn. Client đóng trước nên còn giữ kết nối ở TIME_WAIT một lúc (Linux là 60 giây). Có 2 lý do: ACK cuối mà mất thì server gửi lại FIN và client còn trả lời được; gói cũ tới muộn không lẫn vào kết nối mới dùng cùng cặp cổng. ' +
+      'Thấy nhiều TIME_WAIT trong netstat là bình thường. Nhiều CLOSE_WAIT mới đáng lo: ứng dụng quên đóng kết nối.',
     lesson: LESSON });
 
   return sim.result();

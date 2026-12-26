@@ -63,7 +63,7 @@ export function build() {
       question: 'Bảng MAC đã đầy, dòng của PC2 đã hết hạn và không học lại được. PC1 gửi khung tới PC2 thì switch làm gì?',
       options: ['Loại khung', 'Flood khung ra mọi cổng trong VLAN', 'Gửi về gateway', 'Giữ khung chờ bảng trống'],
       correct: 1,
-      explainVi: 'MAC đích không có trong bảng là unknown unicast. Switch flood nó ra mọi cổng, giống broadcast.',
+      explainVi: 'MAC đích không có trong bảng là unknown unicast. Switch flood nó ra mọi cổng cùng VLAN, giống broadcast.',
     },
     explanationVi: 'Các dòng thật hết hạn sau 300 giây và bị MAC giả chiếm chỗ. Switch không còn chỗ để học lại MAC của PC1 và PC2.', lesson: LESSON });
 
@@ -75,7 +75,7 @@ export function build() {
   sim.emit({ kind: 'transit', fromDevice: 'sw', toDevice: 'pc2', side: 'forward', activeLayer: 2,
     titleVi: 'Switch flood: PC2 nhận được…', packet: ping,
     overlay: { links: { l2: { cls: 'forwarding', label: 'bản sao 1' }, l3: { cls: 'blocking', label: 'bản sao 2' } } },
-    explanationVi: 'Không tìm thấy MAC đích trong bảng, switch gửi bản sao ra mọi cổng.', lesson: LESSON });
+    explanationVi: 'Không tìm thấy MAC đích trong bảng, switch gửi bản sao ra mọi cổng cùng VLAN, trừ cổng vừa nhận khung. Switch buộc phải làm vậy: không gửi thì PC2 mất gói. Máy ở VLAN khác không nhận được bản sao.', lesson: LESSON });
   sim.emit({ kind: 'transit', fromDevice: 'sw', toDevice: 'att', side: 'forward', activeLayer: 2,
     titleVi: '…và kẻ tấn công cũng nhận được bản sao', packet: ping,
     overlay: { links: { l3: { cls: 'blocking', label: 'nghe lén' } } },

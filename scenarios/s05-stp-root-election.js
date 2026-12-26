@@ -156,5 +156,18 @@ export function build() {
     lesson: LESSON,
   });
 
+  // 9. Tiêu chí cuối: Port ID
+  sim.emit({
+    kind: 'process', side: 'inspect', activeLayer: 2,
+    titleVi: 'Vẫn bằng nhau thì so tới Port ID',
+    overlay: converged,
+    explanationVi:
+      'STP so lần lượt 4 thứ, nhỏ hơn thắng: Root ID → Root Path Cost → Bridge ID bên gửi → Port ID bên gửi. ' +
+      'Ví dụ nối 2 dây song song từ SW1 xuống SW2: ba thứ đầu giống hệt nhau, nên SW2 so Port ID trong BPDU (128.1 và 128.2). ' +
+      'Cổng nhận 128.1 làm Root Port, cổng kia bị chặn. Port ID là của SW1, nên muốn đổi dây được chọn phải sửa trên cổng của SW1: `spanning-tree vlan 1 port-priority 64`. ' +
+      'Muốn dùng cả 2 dây thì gộp bằng EtherChannel (s58).',
+    lesson: LESSON,
+  });
+
   return sim.result();
 }

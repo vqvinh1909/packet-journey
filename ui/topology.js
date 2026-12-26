@@ -290,6 +290,7 @@ export function renderTables(container, tables, t) {
     ['routing', t('colRoute')],
     ['nat', t('colNat')],
     ['list', null], // bảng tự đặt cột: { title, cols, rows:[[...]] }
+    ['cmd', null], // lệnh kiểm tra ở bước cuối (scenarios/commands.js), cùng dạng với list
   ];
   let any = false;
   for (const [kind, cols] of defs) {
@@ -298,10 +299,10 @@ export function renderTables(container, tables, t) {
     any = true;
     const head = cols || data.cols;
     const box = document.createElement('div');
-    box.className = 'dev-table';
+    box.className = kind === 'cmd' ? 'dev-table cmds' : 'dev-table';
     const rowsHtml = (data.rows || []).map((r) => {
       let cells;
-      if (kind === 'list') cells = r;
+      if (kind === 'list' || kind === 'cmd') cells = r;
       else if (kind === 'arp') cells = [r.ip, r.mac];
       else if (kind === 'mac') cells = [r.mac, r.port];
       else if (kind === 'nat') cells = [r.insideLocal, r.insideGlobal, r.outside, r.proto];

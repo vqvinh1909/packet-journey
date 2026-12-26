@@ -90,7 +90,7 @@ export function build() {
 
   sim.emit({ kind: 'process', atDevice: 'srv', side: 'decap', activeLayer: 3,
     titleVi: 'Server ghép mảnh lại (reassembly)', packet: original,
-    explanationVi: 'Đích gom các mảnh CÙNG Identification + cùng (src,dst,proto), xếp theo Offset; thấy MF=0 là đã đủ → ghép lại đúng gói 548 byte ban đầu rồi xử lý ICMP. ' +
+    explanationVi: 'Đích gom các mảnh CÙNG Identification + cùng (src,dst,proto), xếp theo Offset; MF=0 cho biết đâu là mảnh cuối. Nhận đủ mọi byte từ đầu tới đó mới ghép lại được gói 548 byte ban đầu. Thiếu dù chỉ 1 mảnh, đích chờ hết giờ (thường 30 đến 60 giây) rồi bỏ cả gói, vì IP không gửi lại từng mảnh. ' +
       'Chỉ ĐÍCH mới ghép mảnh, router dọc đường không ghép.',
     lesson: LESSON });
 

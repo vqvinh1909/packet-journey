@@ -45,8 +45,8 @@ export function build() {
       decision: ask('DNS nội bộ có bị hỏng không?', 'Không, nó làm đúng: được phép dùng cache tới khi hết TTL', ['Có, phải cài lại', 'Có, nó bị giả mạo', 'Không biết được'], 'TTL là lời hứa của chủ tên miền: "cứ dùng câu trả lời này chừng đó giây". Người đổi IP mà quên hạ TTL trước mới là nguyên nhân.', 1) });
   s.go('pc', 'old', 'PC kết nối tới máy cũ: không ai trả lời', syn(OLD, 50781), 'Máy cũ đã tắt nên SYN rơi vào im lặng. Người dùng thấy "trang web chết", trong khi web mới đang chạy tốt.', { l: 4, tables: C, overlay: cut(['l4', 'máy đã tắt']) });
 
-  s.go('pc', 'ns', 'Kiểm chéo: hỏi thẳng DNS gốc', q([PC.mac, GW.mac], PC.ip, NS.ip, 53002, { id: 0x7802 }),
-    `Lệnh: "nslookup ${NAME} ${NS.ip}" hoặc "dig @${NS.ip} ${NAME}". Tham số cuối là máy DNS muốn hỏi. Đây là phép thử quan trọng nhất khi nghi DNS.`, { l: 7, tables: C });
+  s.go('pc', 'ns', 'Kiểm chéo: hỏi thẳng máy DNS quản lý tên miền', q([PC.mac, GW.mac], PC.ip, NS.ip, 53002, { id: 0x7802 }),
+    `Lệnh: "nslookup ${NAME} ${NS.ip}" hoặc "dig @${NS.ip} ${NAME}". Tham số thêm vào là máy DNS muốn hỏi. "DNS gốc" ở bài này là máy giữ bản ghi của example.com (authoritative), không phải root server ở đỉnh hệ thống DNS. Đây là phép thử quan trọng nhất khi nghi DNS.`, { l: 7, tables: C });
   s.go('ns', 'pc', 'DNS gốc trả IP mới, cờ AA = 1', q([GW.mac, PC.mac], NS.ip, PC.ip, 53002, { id: 0x7802, response: true, flags: 0x8500, answers: [{ ip: NEW, ttl: 86400 }] }, 55),
     'Hai câu trả lời khác nhau là đủ kết luận: bản ghi gốc đã đúng, chỉ có cache cũ.', {
       l: 7, tables: tbl('Cùng một câu hỏi, hai nơi trả lời', ['Hỏi ai', 'IP', 'AA'], [['DNS nội bộ', OLD, '0 (cache)'], ['DNS gốc', NEW, '1 (có thẩm quyền)']]),

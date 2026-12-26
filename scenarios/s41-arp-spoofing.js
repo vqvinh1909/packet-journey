@@ -102,7 +102,7 @@ export function build() {
       explainVi: 'DAI so cặp IP–MAC trong gói ARP với bảng DHCP snooping binding. Không khớp thì loại gói.',
     },
     tables: { list: { title: 'DHCP snooping binding trên SW1', cols: ['MAC', 'IP', 'VLAN', 'Cổng'], rows: [[PC.mac, PC.ip, '10', 'Fa0/1'], [ATT.mac, ATT.ip, '10', 'Fa0/3']] } },
-    explanationVi: `Bật \`ip dhcp snooping\` rồi \`ip arp inspection vlan 10\`. Gói ARP từ cổng Fa0/3 khai Sender IP ${GW.ip} với MAC ${ATT.mac} không khớp binding nên bị loại. Cổng uplink tới gateway đặt \`ip arp inspection trust\`. Dùng HTTPS và VPN để dữ liệu vẫn an toàn nếu bị nghe lén.`, lesson: LESSON });
+    explanationVi: `Bật \`ip dhcp snooping\`, \`ip dhcp snooping vlan 10\` (thiếu dòng này thì bảng binding trống), rồi \`ip arp inspection vlan 10\`. Máy đặt IP tĩnh không có trong bảng binding nên cần khai thêm bằng ARP ACL. Gói ARP từ cổng Fa0/3 khai Sender IP ${GW.ip} với MAC ${ATT.mac} không khớp binding nên bị loại. Cổng uplink tới gateway đặt \`ip arp inspection trust\`. Dùng HTTPS và VPN để dữ liệu vẫn an toàn nếu bị nghe lén.`, lesson: LESSON });
 
   return sim.result();
 }
