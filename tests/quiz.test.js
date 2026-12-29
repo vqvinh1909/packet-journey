@@ -65,3 +65,14 @@ test('mọi kịch bản có ít nhất một câu Đoán bước, gắn vào b�
     assert.ok(ev.some((e) => e.decision) || Object.keys(g).length, `${s.meta.id}: chưa có câu đoán`);
   }
 });
+
+test('câu viết tay: độ dài lựa chọn không làm lộ đáp án đúng', () => {
+  let n = 0, longest = 0;
+  for (const [id, qs] of Object.entries(QUIZZES)) for (const q of qs) {
+    const right = q.options[q.correct].length, other = Math.max(...q.options.filter((_, i) => i !== q.correct).map((o) => o.length));
+    n++;
+    if (right > other) longest++;
+    assert.ok(right <= Math.max(1.3 * other, other + 6), `${id}: đáp án đúng quá dài: ${q.q}`);
+  }
+  assert.ok(longest / n <= 0.35, `đáp án đúng dài nhất ở ${longest}/${n} câu`);
+});
