@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../lab/ccna-exam.js';
 import { BANK_EN } from '../lab/ccna-exam-en.js';
+import { SEC_BANK } from '../lab/sec-exam.js';
 import { GENS, genQuestions } from '../lab/ccna-gen.js';
 import { getLab, buildLab, applySolution, checkLab } from '../lab/labs.js';
 import { createCli } from '../lab/ios.js';
@@ -160,4 +161,18 @@ test('đề Security: đủ ngân hàng theo tỉ trọng, 2 câu lab, chấm th
   const all = E.gradeExam(ex, ex.qs.map((q) => (q.kind === 'sim' ? 1 : q.answer)));
   assert.equal(all.score, 1000); assert.deepEqual(all.domains.map((d) => d.id), E.SEC_DOMAINS.map((d) => d.id));
   assert.equal(E.gradeExam(ex, []).score, 300);
+});
+
+test('hai đề thi thử: độ dài lựa chọn không làm lộ đáp án đúng, cả bản tiếng Anh', () => {
+  for (const [name, bank, optsOf] of [['CCNA', E.BANK, (q) => q[2]], ['CCNA EN', E.BANK, (q, i) => BANK_EN[i][1]], ['Security', SEC_BANK, (q) => q[2]]]) {
+    let n = 0, longest = 0;
+    bank.forEach((q, i) => {
+      if (!Number.isInteger(q[3])) return;
+      const len = optsOf(q, i).map((o) => o.length), right = len[q[3]], other = Math.max(...len.filter((_, k) => k !== q[3]));
+      n++;
+      if (right > other) longest++;
+      assert.ok(right <= Math.max(1.3 * other, other + 6), `${name}: đáp án đúng quá dài: ${q[1]}`);
+    });
+    assert.ok(longest / n <= 0.35, `${name}: đáp án đúng dài nhất ở ${longest}/${n} câu`);
+  }
 });

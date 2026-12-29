@@ -60,3 +60,14 @@ test('thư viện: không có câu hỏi trùng nhau trong ngân hàng, mỗi c�
     assert.ok(libCount(ref) >= 50, `${ref}: ${libCount(ref)} câu`);
   }
 });
+
+test('thư viện: độ dài lựa chọn không làm lộ đáp án đúng', () => {
+  // Câu có ở cả hai lượt là câu tĩnh. Câu sinh số liệu đổi theo lượt, đáp án của nó không do người soạn viết.
+  const run = (ref, s) => libQuiz(ref, seeded(s), 999).filter((q) => !/^Gói \d+$/.test(q.options[0]));
+  const all = LIB_QUIZ_REFS.flatMap((ref) => { const again = new Set(run(ref, 2).map((q) => q.q)); return run(ref, 1).filter((q) => again.has(q.q)); });
+  const len = (q) => q.options[q.correct].length;
+  const other = (q) => Math.max(...q.options.filter((_, i) => i !== q.correct).map((o) => o.length));
+  const longest = all.filter((q) => len(q) > other(q)).length;
+  assert.ok(all.length >= 350 && longest / all.length <= 0.35, `đáp án đúng dài nhất ở ${longest}/${all.length} câu`);
+  for (const q of all) assert.ok(len(q) <= Math.max(1.3 * other(q), other(q) + 6), 'đáp án đúng quá dài: ' + q.q);
+});

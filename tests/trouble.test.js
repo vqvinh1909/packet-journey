@@ -19,6 +19,13 @@ test('ngân hàng: đủ 17 nhóm × ≥6 câu, mỗi câu 4 lựa chọn khác 
   }
 });
 
+test('độ dài lựa chọn không làm lộ đáp án đúng', () => {
+  const others = (o) => o.slice(1).map((x) => x.length);
+  const longest = T.BANK.filter(([, , , , o]) => o[0].length > Math.max(...others(o)));
+  assert.ok(longest.length / T.BANK.length <= 0.35, `đáp án đúng dài nhất ở ${longest.length}/${T.BANK.length} câu`);
+  for (const [, , text, , o] of T.BANK) assert.ok(o[0].length <= 1.3 * Math.max(...others(o)), 'đáp án đúng quá dài: ' + text);
+});
+
 test('toQuestion: trộn lựa chọn nhưng correct luôn trỏ đúng đáp án gốc', () => {
   for (let s = 1; s <= 30; s++) for (const row of T.BANK) {
     const q = T.toQuestion(row, T.rng(s));
